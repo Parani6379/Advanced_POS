@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Settings — AntiGravity POS{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('admin.settings') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- ── BUSINESS INFO ─────────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-store" style="color:var(--accent);margin-right:8px;"></i>Business Information</div>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">Business Name *</label>
+          <input type="text" name="business_name" class="form-control" value="{{ settings.business_name or '' }}" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tagline</label>
+          <input type="text" name="tagline" class="form-control" value="{{ settings.tagline or '' }}" placeholder="e.g. Elevate Your Experience"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="text" name="phone" class="form-control" value="{{ settings.phone or '' }}" placeholder="+1 (555) 000-0000"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" value="{{ settings.email or '' }}" placeholder="store@example.com"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <textarea name="address" class="form-control" rows="2" placeholder="Full store address">{{ settings.address or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── POS & FINANCIAL ───────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-cash-register" style="color:var(--accent);margin-right:8px;"></i>POS & Financial</div>
+      </div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Tax Rate (%)</label>
+            <input type="number" name="tax_rate" class="form-control" value="{{ (settings.tax_rate * 100)|round(2) }}" step="0.01" min="0" max="100" placeholder="8.0"/>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">
+              Enter as a <strong>percentage</strong> — e.g. type <code>8</code> for 8% tax.
+              Currently: <strong>{{ (settings.tax_rate * 100)|round(2) }}%</strong>
+              ({{ settings.tax_rate }})
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Theme Color</label>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="color" name="theme_color" id="theme-color-picker" value="{{ settings.theme_color or '#f5a623' }}" style="width:44px;height:40px;border:1px solid var(--border);border-radius:8px;background:none;padding:2px;cursor:pointer;flex-shrink:0;"/>
+              <input type="text" id="theme-color-hex" class="form-control" value="{{ settings.theme_color or '#f5a623' }}" readonly style="flex:1;"/>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Currency Symbol</label>
+            <input type="text" name="currency_symbol" class="form-control" value="{{ settings.currency_symbol or '$' }}" maxlength="5" placeholder="$"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Currency Code</label>
+            <input type="text" name="currency_code" class="form-control" value="{{ settings.currency_code or 'USD' }}" maxlength="5" placeholder="USD"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="margin-bottom:10px;">Features</label>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;">
+              <input type="checkbox" name="enable_email" {% if settings.enable_email_receipts %}checked{% endif %} style="accent-color:var(--accent);width:16px;height:16px;flex-shrink:0;"/>
+              Enable Email Receipts
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;">
+              <input type="checkbox" name="enable_sms" {% if settings.enable_sms_receipts %}checked{% endif %} style="accent-color:var(--accent);width:16px;height:16px;flex-shrink:0;"/>
+              Enable SMS Receipts (requires Twilio below)
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;">
+              <input type="checkbox" name="show_loyalty" {% if settings.show_loyalty_points %}checked{% endif %} style="accent-color:var(--accent);width:16px;height:16px;flex-shrink:0;"/>
+              Show Loyalty Points on POS Terminal
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RECEIPT CONTENT ───────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-receipt" style="color:var(--accent);margin-right:8px;"></i>Receipt Content</div>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">Receipt Header</label>
+          <textarea name="receipt_header" class="form-control" rows="3" placeholder="Text printed at the top of every receipt (e.g. welcome message)">{{ settings.receipt_header or '' }}</textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Receipt Footer</label>
+          <textarea name="receipt_footer" class="form-control" rows="3" placeholder="e.g. Thank you! Returns accepted within 30 days.">{{ settings.receipt_footer or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── EMAIL / SMTP ──────────────────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-envelope" style="color:var(--accent);margin-right:8px;"></i>Email — SMTP Settings</div>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info" style="font-size:12px;margin-bottom:16px;">
+          <i class="fa-solid fa-circle-info"></i>
+          For Gmail: use an <strong>App Password</strong>, not your regular password.
+          <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:var(--accent);">Generate one here →</a>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">SMTP Server</label>
+            <input type="text" name="mail_server" class="form-control" value="{{ settings.mail_server or '' }}" placeholder="smtp.gmail.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Port</label>
+            <input type="number" name="mail_port" class="form-control" value="{{ settings.mail_port or 587 }}" placeholder="587"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Username / Email</label>
+            <input type="text" name="mail_username" class="form-control" value="{{ settings.mail_username or '' }}" placeholder="yourname@gmail.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">App Password</label>
+            <input type="password" name="mail_password" class="form-control" placeholder="Leave blank to keep existing" autocomplete="new-password"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Default Sender Name</label>
+            <input type="text" name="mail_default_sender" class="form-control" value="{{ settings.mail_default_sender or '' }}" placeholder="AntiGravity Store"/>
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding-bottom:2px;">
+              <input type="checkbox" name="mail_use_tls" {% if settings.mail_use_tls %}checked{% endif %} style="accent-color:var(--accent);width:16px;height:16px;"/>
+              Use TLS Encryption (recommended)
+            </label>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+            <input type="email" id="email-test-address"
+              class="form-control"
+              placeholder="Recipient email e.g. you@gmail.com"
+              value="{{ current_user.email or '' }}"
+              style="max-width:280px;"/>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="testEmail()">
+              <i class="fa-solid fa-paper-plane"></i> Send Test Email
+            </button>
+            <span id="email-test-result" style="font-size:12px;"></span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">
+            <i class="fa-solid fa-circle-info"></i>
+            Enter any email address to send a test to. <strong>Save settings first</strong> then test.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SMS / TWILIO ──────────────────────────────── -->
+    <div class="card" style="grid-column:1 / -1;">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-mobile-screen" style="color:var(--accent);margin-right:8px;"></i>SMS — Twilio Settings</div>
+        <a href="https://www.twilio.com/console" target="_blank" class="btn btn-secondary btn-sm">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Twilio Console
+        </a>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info" style="font-size:12px;margin-bottom:20px;">
+          <i class="fa-solid fa-circle-info"></i>
+          Get your credentials from <strong>twilio.com/console</strong>. You need an Account SID, Auth Token, and a Twilio phone number.
+          Trial accounts can only send SMS to <strong>verified numbers</strong>.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Account SID</label>
+            <input type="text" name="twilio_sid" class="form-control"
+              value="{{ settings.twilio_account_sid or '' }}"
+              placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              style="font-family:monospace;font-size:12px;"/>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Starts with AC — found on your Twilio dashboard</div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Auth Token</label>
+            <input type="password" name="twilio_token" class="form-control"
+              placeholder="Leave blank to keep existing"
+              autocomplete="new-password"/>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Found below your Account SID on the dashboard</div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">From Number</label>
+            <input type="text" name="twilio_from" class="form-control"
+              value="{{ settings.twilio_from_number or '' }}"
+              placeholder="+1xxxxxxxxxx"
+              style="font-family:monospace;"/>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Must be a Twilio number in E.164 format e.g. +12025551234</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+            <input type="tel" id="sms-test-number"
+              class="form-control"
+              placeholder="Recipient phone e.g. +12025551234"
+              value="{{ current_user.phone or '' }}"
+              style="max-width:280px;font-family:monospace;"/>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="testSMS()">
+              <i class="fa-solid fa-comment-sms"></i> Send Test SMS
+            </button>
+            <span id="sms-test-result" style="font-size:12px;"></span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">
+            <i class="fa-solid fa-circle-info"></i>
+            Enter a phone number in E.164 format (+country code + number, no spaces).
+            <strong>Save settings first</strong> then test.
+            Trial Twilio accounts can only send to
+            <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/verified" target="_blank" style="color:var(--accent);">verified numbers</a>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SAVE BUTTON -->
+  <div style="margin-top:24px;display:flex;justify-content:flex-end;gap:12px;padding-bottom:8px;">
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-secondary">
+      <i class="fa-solid fa-xmark"></i> Cancel
+    </a>
+    <button type="submit" class="btn btn-primary">
+      <i class="fa-solid fa-floppy-disk"></i> Save All Settings
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Sync color picker with hex display
+  document.getElementById('theme-color-picker').addEventListener('input', function() {
+    document.getElementById('theme-color-hex').value = this.value;
+  });
+
+  // Test email
+  function testEmail() {
+    const result = document.getElementById('email-test-result');
+    const toEmail = document.getElementById('email-test-address').value.trim();
+
+    if (!toEmail) {
+      result.style.color = 'var(--danger)';
+      result.textContent = '❌ Enter a recipient email address first.';
+      return;
+    }
+    if (!toEmail.includes('@')) {
+      result.style.color = 'var(--danger)';
+      result.textContent = '❌ Enter a valid email address.';
+      return;
+    }
+
+    result.style.color = 'var(--muted)';
+    result.textContent = 'Sending...';
+
+    fetch('/api/settings/test-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to_email: toEmail })
+    })
+      .then(r => r.json())
+      .then(d => {
+        result.style.color = d.success ? 'var(--success)' : 'var(--danger)';
+        result.textContent = d.message;
+      })
+      .catch(() => {
+        result.style.color = 'var(--danger)';
+        result.textContent = '❌ Request failed — check server logs.';
+      });
+  }
+
+  // Test SMS
+  function testSMS() {
+    const result = document.getElementById('sms-test-result');
+    const toNumber = document.getElementById('sms-test-number').value.trim();
+
+    if (!toNumber) {
+      result.style.color = 'var(--danger)';
+      result.textContent = '❌ Enter a recipient phone number first.';
+      return;
+    }
+    if (!toNumber.startsWith('+')) {
+      result.style.color = 'var(--danger)';
+      result.textContent = '❌ Number must start with + and country code e.g. +12025551234';
+      return;
+    }
+
+    result.style.color = 'var(--muted)';
+    result.textContent = 'Sending...';
+
+    fetch('/api/settings/test-sms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to_number: toNumber })
+    })
+      .then(r => r.json())
+      .then(d => {
+        result.style.color = d.success ? 'var(--success)' : 'var(--danger)';
+        result.textContent = d.message;
+      })
+      .catch(() => {
+        result.style.color = 'var(--danger)';
+        result.textContent = '❌ Request failed — check server logs.';
+      });
+  }
+</script>
+{% endblock %}

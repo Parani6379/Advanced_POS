@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Discounts — AntiGravity POS{% endblock %}
+{% block page_title %}Discounts{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-primary" onclick="openModal('modal-add-discount')">
+    <i class="fa-solid fa-plus"></i> New Discount
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th><th>Name</th><th>Type</th><th>Value</th>
+            <th>Min Order</th><th>Uses</th><th>Expiry</th><th>Status</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in discounts %}
+          <tr>
+            <td>
+              <code style="background:var(--surface2);padding:4px 10px;border-radius:6px;font-size:13px;color:var(--accent);font-weight:700;letter-spacing:1px;">
+                {{ d.code }}
+              </code>
+            </td>
+            <td style="font-weight:500;">{{ d.name or '—' }}</td>
+            <td><span class="badge badge-info">{{ d.discount_type }}</span></td>
+            <td class="fw-700" style="color:var(--success);">
+              {% if d.discount_type == 'Percentage' %}{{ d.value }}%{% else %}${{ "%.2f"|format(d.value) }}{% endif %}
+            </td>
+            <td class="text-muted">${{ "%.2f"|format(d.min_order_amount) }}</td>
+            <td class="text-muted">
+              {{ d.current_uses }}{% if d.max_uses %} / {{ d.max_uses }}{% else %} / ∞{% endif %}
+            </td>
+            <td class="text-muted">
+              {% if d.expiry_date %}
+                <span class="badge {% if d.expiry_date < now %}badge-danger{% else %}badge-muted{% endif %}">
+                  {{ d.expiry_date.strftime('%b %d, %Y') }}
+                </span>
+              {% else %}
+                <span class="text-muted">Never</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if d.is_active %}badge-success{% else %}badge-danger{% endif %}">
+                {{ 'Active' if d.is_active else 'Inactive' }}
+              </span>
+            </td>
+            <td>
+              <button class="btn btn-sm {% if d.is_active %}btn-secondary{% else %}btn-success{% endif %}"
+                onclick="toggleDiscount({{ d.id }}, this)">
+                {{ 'Disable' if d.is_active else 'Enable' }}
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align:center;padding:48px;color:var(--muted);">
+              <i class="fa-solid fa-percent" style="font-size:36px;display:block;margin-bottom:12px;opacity:.3;"></i>
+              No discounts created yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD DISCOUNT MODAL -->
+<div class="modal-backdrop" id="modal-add-discount">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Create Discount Code</div>
+      <button class="modal-close" onclick="closeModal('modal-add-discount')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_discount') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Discount Code *</label>
+            <input type="text" name="code" class="form-control" required placeholder="SUMMER20"
+              style="text-transform:uppercase;letter-spacing:1px;font-weight:700;"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Display Name</label>
+            <input type="text" name="name" class="form-control" placeholder="Summer Sale"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Discount Type *</label>
+            <select name="discount_type" class="form-control" required>
+              <option value="Percentage">Percentage (%)</option>
+              <option value="Fixed">Fixed Amount ($)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Value *</label>
+            <input type="number" name="value" class="form-control" required placeholder="20" step="0.01" min="0"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Min Order Amount</label>
+            <input type="number" name="min_order_amount" class="form-control" value="0" step="0.01" min="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Max Uses (blank = unlimited)</label>
+            <input type="number" name="max_uses" class="form-control" placeholder="100" min="1"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expiry Date (blank = never)</label>
+          <input type="date" name="expiry_date" class="form-control"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-discount')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-percent"></i> Create Discount</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleDiscount(id, btn) {
+  fetch(`/api/discounts/${id}/toggle`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+    .then(r => r.json()).then(d => {
+      if (d.success) { showToast('Discount updated', 'success'); setTimeout(() => location.reload(), 700); }
+      else showToast(d.message || 'Error', 'danger');
+    });
+}
+document.querySelector('[name="code"]')?.addEventListener('input', function() {
+  this.value = this.value.toUpperCase();
+});
+</script>
+{% endblock %}

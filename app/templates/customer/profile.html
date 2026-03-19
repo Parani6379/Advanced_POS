@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}My Profile — AntiGravity POS{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div style="max-width:560px;">
+
+  <!-- ACCOUNT INFO (read-only) -->
+  <div class="card mb-4">
+    <div class="card-header"><div class="card-title"><i class="fa-solid fa-id-card" style="color:var(--accent);margin-right:8px;"></i>Account Information</div></div>
+    <div class="card-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" class="form-control" value="{{ current_user.username }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <input type="text" class="form-control" value="{{ current_user.role | capitalize }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" value="{{ current_user.email }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+      </div>
+      {% if customer %}
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input type="text" class="form-control" value="{{ customer.phone or '—' }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Loyalty Tier</label>
+          <input type="text" class="form-control" value="{{ customer.tier }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Loyalty Points</label>
+          <input type="text" class="form-control" value="{{ customer.loyalty_points | int }} pts" disabled style="opacity:.6;cursor:not-allowed;color:var(--accent);font-weight:700;"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Spent</label>
+          <input type="text" class="form-control" value="${{ '%.2f'|format(customer.total_spent) }}" disabled style="opacity:.6;cursor:not-allowed;"/>
+        </div>
+      </div>
+      {% endif %}
+      <div class="alert alert-info" style="font-size:12px;margin-bottom:0;">
+        <i class="fa-solid fa-circle-info"></i>
+        To update your name, phone, or email, please contact a store administrator.
+      </div>
+    </div>
+  </div>
+
+  <!-- CHANGE PASSWORD -->
+  <div class="card">
+    <div class="card-header"><div class="card-title"><i class="fa-solid fa-lock" style="color:var(--accent);margin-right:8px;"></i>Change Password</div></div>
+    <form method="POST" action="{{ url_for('customer.profile') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input type="password" name="new_password" class="form-control" placeholder="Minimum 8 characters" minlength="8" autocomplete="new-password"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <input type="password" name="confirm_password" class="form-control" placeholder="Repeat new password" autocomplete="new-password"/>
+        </div>
+      </div>
+      <div style="padding:0 20px 20px;display:flex;justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-key"></i> Update Password
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

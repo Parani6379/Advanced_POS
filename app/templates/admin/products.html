@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}Products — AntiGravity POS{% endblock %}
+{% block page_title %}Products{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-primary" onclick="openModal('modal-add-product')">
+    <i class="fa-solid fa-plus"></i> Add Product
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- FILTERS -->
+<div class="card mb-4" style="padding:16px 20px;">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div style="position:relative;flex:1;min-width:200px;">
+      <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;"></i>
+      <input type="text" id="search-input" class="form-control" placeholder="Search products..." style="padding-left:36px;" oninput="filterTable()"/>
+    </div>
+    <select id="cat-filter" class="form-control" style="width:auto;min-width:150px;" onchange="filterTable()">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat.name }}">{{ cat.icon }} {{ cat.name }}</option>
+      {% endfor %}
+    </select>
+    <select id="stock-filter" class="form-control" style="width:auto;" onchange="filterTable()">
+      <option value="">All Stock</option>
+      <option value="low">Low Stock</option>
+      <option value="out">Out of Stock</option>
+    </select>
+  </div>
+</div>
+
+<!-- TABLE -->
+<div class="card">
+  <div class="table-wrap">
+    <table id="products-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Cost</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr data-name="{{ p.name|lower }}" data-cat="{{ p.category.name if p.category else '' }}" data-stock="{{ p.stock_qty }}" data-reorder="{{ p.reorder_level }}">
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              {% if p.image_url %}
+              <img src="{{ p.image_url }}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid var(--border);">
+              {% else %}
+              <div style="width:36px;height:36px;border-radius:8px;background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;flex-shrink:0;">
+                <i class="fa-solid fa-box"></i>
+              </div>
+              {% endif %}
+              <div>
+                <div style="font-weight:600;font-size:13.5px;">{{ p.name }}</div>
+                {% if p.barcode %}<div style="font-size:11px;color:var(--muted);">{{ p.barcode }}</div>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td><code style="background:var(--surface2);padding:2px 7px;border-radius:4px;font-size:12px;color:var(--accent);">{{ p.sku }}</code></td>
+          <td class="text-muted">{{ p.category.icon ~ ' ' ~ p.category.name if p.category else '—' }}</td>
+          <td class="fw-700">${{ "%.2f"|format(p.price) }}</td>
+          <td class="text-muted">${{ "%.2f"|format(p.cost_price) }}</td>
+          <td>
+            <span class="badge {% if p.stock_qty <= 0 %}badge-danger{% elif p.stock_qty <= p.reorder_level %}badge-warning{% else %}badge-success{% endif %}">
+              {{ p.stock_qty }}
+            </span>
+          </td>
+          <td>
+            <span class="badge {% if p.is_active %}badge-success{% else %}badge-muted{% endif %}">
+              {{ 'Active' if p.is_active else 'Inactive' }}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <!-- Edit button — passes all fields as data attributes -->
+              <button class="btn btn-secondary btn-icon btn-sm"
+                title="Edit"
+                data-pid="{{ p.id }}"
+                data-name="{{ p.name|e }}"
+                data-sku="{{ p.sku|e }}"
+                data-barcode="{{ p.barcode or '' }}"
+                data-price="{{ p.price }}"
+                data-cost="{{ p.cost_price }}"
+                data-stock="{{ p.stock_qty }}"
+                data-reorder="{{ p.reorder_level }}"
+                data-category="{{ p.category_id or '' }}"
+                onclick="openEditModal(this)">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <!-- Deactivate button -->
+              <button class="btn btn-danger btn-icon btn-sm"
+                title="Deactivate"
+                onclick="deactivateProduct({{ p.id }}, '{{ p.name|e }}')">
+                <i class="fa-solid fa-eye-slash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" style="text-align:center;padding:48px;color:var(--muted);">
+            <i class="fa-solid fa-box" style="font-size:36px;display:block;margin-bottom:12px;opacity:.3;"></i>
+            No products yet. Click <strong>Add Product</strong> to get started.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── ADD PRODUCT MODAL ─────────────────────────────── -->
+<div class="modal-backdrop" id="modal-add-product">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add New Product</div>
+      <button class="modal-close" onclick="closeModal('modal-add-product')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_product') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Product Name *</label>
+            <input type="text" name="name" class="form-control" placeholder="e.g. Wireless Headphones" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">SKU *</label>
+            <input type="text" name="sku" class="form-control" placeholder="e.g. WH-001" required/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Barcode</label>
+            <input type="text" name="barcode" class="form-control" placeholder="Optional"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select name="category_id" class="form-control">
+              <option value="">— No Category —</option>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.icon }} {{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Selling Price ($) *</label>
+            <input type="number" name="price" class="form-control" placeholder="0.00" step="0.01" min="0" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cost Price ($)</label>
+            <input type="number" name="cost_price" class="form-control" placeholder="0.00" step="0.01" min="0"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Opening Stock</label>
+            <input type="number" name="stock_qty" class="form-control" placeholder="0" min="0" value="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reorder Level</label>
+            <input type="number" name="reorder_level" class="form-control" placeholder="5" min="0" value="5"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Product Image</label>
+          <input type="file" name="image" class="form-control" accept="image/*"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-product')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Add Product</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── EDIT PRODUCT MODAL ────────────────────────────── -->
+<div class="modal-backdrop" id="modal-edit-product">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Edit Product</div>
+      <button class="modal-close" onclick="closeModal('modal-edit-product')">&times;</button>
+    </div>
+    <form method="POST" id="edit-product-form" action="#" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Product Name *</label>
+            <input type="text" name="name" id="edit-name" class="form-control" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">SKU</label>
+            <input type="text" name="sku" id="edit-sku" class="form-control"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Barcode</label>
+            <input type="text" name="barcode" id="edit-barcode" class="form-control"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select name="category_id" id="edit-category" class="form-control">
+              <option value="">— No Category —</option>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.icon }} {{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Selling Price ($)</label>
+            <input type="number" name="price" id="edit-price" class="form-control" step="0.01" min="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cost Price ($)</label>
+            <input type="number" name="cost_price" id="edit-cost" class="form-control" step="0.01" min="0"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Stock Qty</label>
+            <input type="number" name="stock_qty" id="edit-stock" class="form-control" min="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reorder Level</label>
+            <input type="number" name="reorder_level" id="edit-reorder" class="form-control" min="0"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Replace Image (leave blank to keep existing)</label>
+          <input type="file" name="image" class="form-control" accept="image/*"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-product')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- DEACTIVATE CONFIRM FORM (hidden) -->
+<form method="POST" id="deactivate-form" action="#" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── EDIT MODAL ─────────────────────────────────────────────
+function openEditModal(btn) {
+  const pid      = btn.dataset.pid;
+  const form     = document.getElementById('edit-product-form');
+
+  // Set the form POST destination
+  form.action = '/admin/products/' + pid + '/edit';
+
+  // Fill all fields from data attributes
+  document.getElementById('edit-name').value    = btn.dataset.name;
+  document.getElementById('edit-sku').value     = btn.dataset.sku;
+  document.getElementById('edit-barcode').value = btn.dataset.barcode;
+  document.getElementById('edit-price').value   = btn.dataset.price;
+  document.getElementById('edit-cost').value    = btn.dataset.cost;
+  document.getElementById('edit-stock').value   = btn.dataset.stock;
+  document.getElementById('edit-reorder').value = btn.dataset.reorder;
+
+  // Set category dropdown
+  const catSel = document.getElementById('edit-category');
+  catSel.value = btn.dataset.category || '';
+
+  openModal('modal-edit-product');
+}
+
+// ── DEACTIVATE ──────────────────────────────────────────────
+function deactivateProduct(id, name) {
+  if (!confirm('Deactivate "' + name + '"? It will be hidden from the POS terminal.')) return;
+  const form = document.getElementById('deactivate-form');
+  form.action = '/admin/products/' + id + '/delete';
+  form.submit();
+}
+
+// ── TABLE FILTER ────────────────────────────────────────────
+function filterTable() {
+  const q       = document.getElementById('search-input').value.toLowerCase();
+  const cat     = document.getElementById('cat-filter').value.toLowerCase();
+  const stock   = document.getElementById('stock-filter').value;
+
+  document.querySelectorAll('#products-table tbody tr[data-name]').forEach(row => {
+    const nameMatch  = row.dataset.name.includes(q);
+    const catMatch   = !cat || row.dataset.cat.toLowerCase() === cat;
+    const qty        = parseInt(row.dataset.stock);
+    const reorder    = parseInt(row.dataset.reorder);
+    const stockMatch = !stock
+      || (stock === 'out' && qty <= 0)
+      || (stock === 'low' && qty > 0 && qty <= reorder);
+
+    row.style.display = (nameMatch && catMatch && stockMatch) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

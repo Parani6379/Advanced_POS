@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Categories — AntiGravity POS{% endblock %}
+{% block page_title %}Categories{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-primary" onclick="openModal('modal-add-cat')">
+    <i class="fa-solid fa-plus"></i> Add Category
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Icon</th><th>Name</th><th>Color</th><th>Sort Order</th><th>Products</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for cat in categories %}
+          <tr>
+            <td style="font-size:24px;padding-left:20px;">{{ cat.icon }}</td>
+            <td style="font-weight:600;font-size:14px;">{{ cat.name }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:22px;height:22px;background:{{ cat.color }};border-radius:5px;border:1px solid rgba(255,255,255,0.1);flex-shrink:0;"></div>
+                <code style="font-size:12px;color:var(--muted);">{{ cat.color }}</code>
+              </div>
+            </td>
+            <td class="text-muted">{{ cat.sort_order }}</td>
+            <td><span class="badge badge-info">{{ cat.products.count() }} products</span></td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-icon btn-sm" title="Edit"
+                  data-cid="{{ cat.id }}"
+                  data-name="{{ cat.name|e }}"
+                  data-icon="{{ cat.icon }}"
+                  data-color="{{ cat.color }}"
+                  data-sort="{{ cat.sort_order }}"
+                  onclick="openEditCat(this)">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button class="btn btn-danger btn-icon btn-sm" title="Delete"
+                  onclick="deleteCat({{ cat.id }}, '{{ cat.name|e }}')">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align:center;padding:48px;color:var(--muted);">
+              <i class="fa-solid fa-tags" style="font-size:36px;display:block;margin-bottom:12px;opacity:.3;"></i>
+              No categories yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CATEGORY MODAL -->
+<div class="modal-backdrop" id="modal-add-cat">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <div class="modal-title">New Category</div>
+      <button class="modal-close" onclick="closeModal('modal-add-cat')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_category') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Category Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. Electronics"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Icon (Emoji)</label>
+            <input type="text" name="icon" class="form-control" value="📦" maxlength="4"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sort Order</label>
+            <input type="number" name="sort_order" class="form-control" value="0" min="0"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Accent Color</label>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <input type="color" name="color" value="#f5a623" style="width:44px;height:40px;border:1px solid var(--border);border-radius:8px;background:none;padding:2px;cursor:pointer;"/>
+            <span class="text-muted" style="font-size:12px;">Used for highlighting on POS terminal</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-cat')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Category</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- EDIT CATEGORY MODAL -->
+<div class="modal-backdrop" id="modal-edit-cat">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <div class="modal-title">Edit Category</div>
+      <button class="modal-close" onclick="closeModal('modal-edit-cat')">&times;</button>
+    </div>
+    <form method="POST" id="edit-cat-form" action="#">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Category Name *</label>
+          <input type="text" name="name" id="ec-name" class="form-control" required/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Icon (Emoji)</label>
+            <input type="text" name="icon" id="ec-icon" class="form-control" maxlength="4"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sort Order</label>
+            <input type="number" name="sort_order" id="ec-sort" class="form-control" min="0"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Accent Color</label>
+          <input type="color" name="color" id="ec-color" style="width:44px;height:40px;border:1px solid var(--border);border-radius:8px;background:none;padding:2px;cursor:pointer;"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-cat')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- HIDDEN DELETE FORM -->
+<form id="delete-cat-form" method="POST" action="#" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openEditCat(btn) {
+  const form = document.getElementById('edit-cat-form');
+  form.action = '/admin/categories/' + btn.dataset.cid + '/edit';
+  document.getElementById('ec-name').value  = btn.dataset.name;
+  document.getElementById('ec-icon').value  = btn.dataset.icon;
+  document.getElementById('ec-color').value = btn.dataset.color;
+  document.getElementById('ec-sort').value  = btn.dataset.sort;
+  openModal('modal-edit-cat');
+}
+
+function deleteCat(id, name) {
+  if (!confirm('Delete category "' + name + '"?\nCategories with products assigned cannot be deleted.')) return;
+  const form = document.getElementById('delete-cat-form');
+  form.action = '/admin/categories/' + id + '/delete';
+  fetch(form.action, { method: 'POST', body: new FormData(form) })
+  .then(r => r.json())
+  .then(d => {
+    if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 800); }
+    else showToast(d.message, 'danger');
+  })
+  .catch(() => showToast('Request failed', 'danger'));
+}
+</script>
+{% endblock %}

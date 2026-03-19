@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Staff — AntiGravity POS{% endblock %}
+{% block page_title %}Staff Management{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-primary" onclick="openModal('modal-add-staff')">
+    <i class="fa-solid fa-user-plus"></i> Add Staff
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Staff Member</th><th>Email</th><th>Role</th><th>Last Login</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for s in staff %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#e08c00);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#000;flex-shrink:0;">
+                  {{ s.username[0].upper() }}
+                </div>
+                <div>
+                  <div style="font-weight:600;">{{ s.username }}</div>
+                  <div style="font-size:11px;color:var(--muted);">{{ s.phone or '' }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="text-muted">{{ s.email }}</td>
+            <td>
+              <span class="badge {% if s.role == 'admin' %}badge-danger{% elif s.role == 'manager' %}badge-warning{% else %}badge-info{% endif %}">
+                {{ s.role | capitalize }}
+              </span>
+            </td>
+            <td class="text-muted" style="font-size:12px;">
+              {{ s.last_login.strftime('%b %d, %Y %H:%M') if s.last_login else 'Never logged in' }}
+            </td>
+            <td>
+              <span class="badge {% if s.is_active %}badge-success{% else %}badge-danger{% endif %}">
+                {{ 'Active' if s.is_active else 'Disabled' }}
+              </span>
+            </td>
+            <td>
+              <button class="btn btn-secondary btn-icon btn-sm" title="Edit"
+                data-sid="{{ s.id }}"
+                data-username="{{ s.username|e }}"
+                data-email="{{ s.email|e }}"
+                data-phone="{{ s.phone or '' }}"
+                data-role="{{ s.role }}"
+                onclick="openEditStaff(this)">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              {% if s.id != current_user.id %}
+              <button class="btn btn-sm {% if s.is_active %}btn-danger{% else %}btn-success{% endif %}"
+                onclick="toggleStaff({{ s.id }}, this)">
+                {{ 'Disable' if s.is_active else 'Enable' }}
+              </button>
+              {% else %}
+              <span class="text-muted" style="font-size:12px;font-style:italic;">You</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align:center;padding:48px;color:var(--muted);">No staff members found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD STAFF MODAL -->
+<div class="modal-backdrop" id="modal-add-staff">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Staff Member</div>
+      <button class="modal-close" onclick="closeModal('modal-add-staff')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_staff') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Username *</label>
+            <input type="text" name="username" class="form-control" required placeholder="johndoe"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role *</label>
+            <select name="role" class="form-control" required>
+              <option value="cashier">Cashier</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address *</label>
+          <input type="email" name="email" class="form-control" required placeholder="john@store.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">POS PIN (optional)</label>
+          <input type="text" name="pos_pin" class="form-control" placeholder="4-digit PIN" maxlength="10" pattern="\d*"/>
+        </div>
+        <div class="alert alert-info" style="font-size:12px;margin-bottom:0;">
+          <i class="fa-solid fa-circle-info"></i>
+          A secure random password will be generated and shown after creation. Share it securely.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-staff')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Create Staff</button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- EDIT STAFF MODAL -->
+<div class="modal-backdrop" id="modal-edit-staff">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Edit Staff Member</div>
+      <button class="modal-close" onclick="closeModal('modal-edit-staff')">&times;</button>
+    </div>
+    <form method="POST" id="edit-staff-form" action="#">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Username *</label>
+            <input type="text" name="username" id="es-username" class="form-control" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role *</label>
+            <select name="role" id="es-role" class="form-control">
+              <option value="cashier">Cashier</option>
+              <option value="manager">Manager</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" name="email" id="es-email" class="form-control" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" name="phone" id="es-phone" class="form-control" placeholder="+1-555-0100"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password (leave blank to keep existing)</label>
+          <input type="password" name="new_password" class="form-control" placeholder="Min 8 characters" minlength="8" autocomplete="new-password"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-staff')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openEditStaff(btn) {
+  const form = document.getElementById('edit-staff-form');
+  form.action = '/admin/staff/' + btn.dataset.sid + '/edit';
+  document.getElementById('es-username').value = btn.dataset.username;
+  document.getElementById('es-email').value    = btn.dataset.email;
+  document.getElementById('es-phone').value    = btn.dataset.phone;
+  document.getElementById('es-role').value     = btn.dataset.role;
+  openModal('modal-edit-staff');
+}
+
+function toggleStaff(id, btn) {
+  if (!confirm('Change this staff member\'s active status?')) return;
+  fetch(`/api/staff/${id}/toggle`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+    .then(r => r.json()).then(d => {
+      if (d.success) { showToast('Staff status updated', 'success'); setTimeout(() => location.reload(), 700); }
+      else showToast(d.message || 'Error updating staff', 'danger');
+    }).catch(() => showToast('Network error', 'danger'));
+}
+</script>
+{% endblock %}

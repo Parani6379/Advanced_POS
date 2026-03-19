@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Reports — AntiGravity POS{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+
+{% block content %}
+<!-- PERIOD SELECTOR -->
+<div class="card mb-6" style="padding:16px 20px;">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span class="text-muted" style="font-size:13px;">Date Range:</span>
+    {% for d, label in [(7,'Last 7 Days'),(14,'Last 14 Days'),(30,'Last 30 Days'),(90,'Last 3 Months')] %}
+    <button class="btn btn-sm period-btn {% if loop.first %}btn-primary{% else %}btn-secondary{% endif %}" data-days="{{ d }}" onclick="loadReports({{ d }}, this)">{{ label }}</button>
+    {% endfor %}
+    <span id="report-loading" style="color:var(--muted);font-size:13px;display:none;"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</span>
+  </div>
+</div>
+
+<!-- SUMMARY STATS -->
+<div class="stats-grid mb-6" id="stats-row" style="grid-template-columns:repeat(3,1fr);">
+  <div class="stat-card" style="--accent-clr:var(--accent);">
+    <div class="stat-label">Today</div>
+    <div class="stat-value" id="stat-today">—</div>
+    <div class="stat-sub">Revenue today</div>
+    <i class="fa-solid fa-calendar-day stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#3498db;">
+    <div class="stat-label">This Week</div>
+    <div class="stat-value" id="stat-week">—</div>
+    <div class="stat-sub">Revenue this week</div>
+    <i class="fa-solid fa-calendar-week stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#2ecc71;">
+    <div class="stat-label">This Month</div>
+    <div class="stat-value" id="stat-month">—</div>
+    <div class="stat-sub">Revenue this month</div>
+    <i class="fa-solid fa-calendar stat-icon"></i>
+  </div>
+</div>
+
+<!-- REVENUE CHART -->
+<div class="card mb-6">
+  <div class="card-header"><div class="card-title">Revenue Over Time</div></div>
+  <div class="card-body"><canvas id="salesChart" height="120"></canvas></div>
+</div>
+
+<!-- TOP PRODUCTS + INVENTORY -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">Top Products by Revenue</div></div>
+    <div class="card-body" style="padding-top:12px;">
+      <div id="top-products-list"><div style="text-align:center;padding:30px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title">Stock by Category</div></div>
+    <div class="card-body"><canvas id="inventoryChart" height="220"></canvas></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+let salesChart, invChart;
+
+async function loadReports(days, btn) {
+  document.querySelectorAll('.period-btn').forEach(b => { b.className = 'btn btn-sm period-btn btn-secondary'; });
+  if (btn) btn.className = 'btn btn-sm period-btn btn-primary';
+  document.getElementById('report-loading').style.display = 'inline';
+
+  const [salesRes, invRes] = await Promise.all([
+    fetch(`/api/reports/sales?days=${days}`).then(r => r.json()),
+    fetch('/api/reports/inventory').then(r => r.json())
+  ]);
+  document.getElementById('report-loading').style.display = 'none';
+
+  // Sales chart
+  const sCtx = document.getElementById('salesChart').getContext('2d');
+  const grad = sCtx.createLinearGradient(0, 0, 0, 260);
+  grad.addColorStop(0, 'rgba(245,166,35,0.25)');
+  grad.addColorStop(1, 'rgba(245,166,35,0)');
+  if (salesChart) salesChart.destroy();
+  salesChart = new Chart(sCtx, {
+    type: 'bar',
+    data: {
+      labels: salesRes.labels.map(l => l.slice(5)),
+      datasets: [{
+        label: 'Revenue',
+        data: salesRes.values,
+        backgroundColor: salesRes.values.map(v => v > 0 ? 'rgba(245,166,35,0.7)' : 'rgba(42,42,61,0.5)'),
+        borderColor: '#f5a623',
+        borderWidth: 0,
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1c1c2e', borderColor: '#2a2a3d', borderWidth: 1,
+        callbacks: { label: c => ' $' + c.parsed.y.toFixed(2) }
+      }},
+      scales: {
+        x: { grid: { color: '#2a2a3d' }, ticks: { color: '#6b6b8a', font: { size: 11 } } },
+        y: { grid: { color: '#2a2a3d' }, ticks: { color: '#6b6b8a', font: { size: 11 }, callback: v => '$'+v } }
+      }
+    }
+  });
+
+  // Use inventory chart
+  const iCtx = document.getElementById('inventoryChart').getContext('2d');
+  const colors = ['#f5a623','#3498db','#2ecc71','#e74c3c','#9b59b6','#1abc9c','#f39c12','#e67e22'];
+  if (invChart) invChart.destroy();
+  invChart = new Chart(iCtx, {
+    type: 'doughnut',
+    data: {
+      labels: invRes.labels,
+      datasets: [{ data: invRes.values, backgroundColor: colors.slice(0, invRes.labels.length), borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#6b6b8a', font: { size: 12 }, padding: 16 } },
+        tooltip: { backgroundColor: '#1c1c2e', borderColor: '#2a2a3d', borderWidth: 1 }
+      }
+    }
+  });
+
+  // Render top products
+  const list = document.getElementById('top-products-list');
+  try {
+    const topRes = await fetch(`/api/reports/top-products?days=${days}`).then(r => r.json());
+    if (!topRes.data || topRes.data.length === 0) {
+      list.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted);">No sales in this period</div>';
+    } else {
+      const maxRev = Math.max(...topRes.data.map(p => p.revenue), 1);
+      list.innerHTML = topRes.data.map((p, i) => `
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
+          <div style="font-size:13px;font-weight:700;color:var(--muted);min-width:20px;">${i+1}</div>
+          <div style="flex:1;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">${p.name}</div>
+            <div style="height:5px;background:var(--surface2);border-radius:3px;">
+              <div style="height:100%;width:${(p.revenue/maxRev*100).toFixed(0)}%;background:linear-gradient(90deg,var(--accent),#e08c00);border-radius:3px;"></div>
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="font-size:13px;font-weight:700;color:var(--accent);">$${p.revenue.toFixed(2)}</div>
+            <div style="font-size:11px;color:var(--muted);">${p.qty} sold</div>
+          </div>
+        </div>`).join('');
+    }
+  } catch(e) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px;">Failed to load</div>';
+  }
+}
+
+loadReports(7, document.querySelector('.period-btn'));
+
+// Load summary stats
+fetch('/api/reports/summary').then(r => r.json()).then(d => {
+  if (d.success) {
+    document.getElementById('stat-today').textContent = '$' + d.revenue.today.toFixed(2);
+    document.getElementById('stat-week').textContent  = '$' + d.revenue.this_week.toFixed(2);
+    document.getElementById('stat-month').textContent = '$' + d.revenue.this_month.toFixed(2);
+  }
+}).catch(() => {});
+</script>
+{% endblock %}

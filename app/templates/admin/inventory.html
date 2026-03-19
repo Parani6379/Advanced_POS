@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Inventory — AntiGravity POS{% endblock %}
+{% block page_title %}Inventory Management{% endblock %}
+
+{% block content %}
+<div class="grid-2 mb-6">
+  <!-- STOCK LEVELS -->
+  <div class="card">
+    <div class="card-header"><div class="card-title">Stock Levels</div></div>
+    <div class="card-body" style="padding-top:12px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <input type="text" id="inv-search" class="form-control" placeholder="Search products…" oninput="filterInventory()" style="flex:1;"/>
+        <select id="inv-stock-filter" class="form-control" style="width:auto;" onchange="filterInventory()">
+          <option value="">All</option>
+          <option value="low">Low Stock</option>
+          <option value="out">Out of Stock</option>
+          <option value="ok">Healthy</option>
+        </select>
+      </div>
+      <div style="max-height:420px;overflow-y:auto;">
+        <table id="inv-table">
+          <thead>
+            <tr><th>Product</th><th>SKU</th><th>Stock</th><th>Reorder</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            {% for p in products if p.is_active %}
+            <tr data-name="{{ p.name|lower }}" data-qty="{{ p.stock_qty }}" data-reorder="{{ p.reorder_level }}">
+              <td style="font-size:13px;font-weight:500;">{{ p.name }}</td>
+              <td><code style="font-size:11px;color:var(--accent);background:var(--surface2);padding:1px 5px;border-radius:3px;">{{ p.sku }}</code></td>
+              <td>
+                <span class="badge {% if p.stock_qty <= 0 %}badge-danger{% elif p.stock_qty <= p.reorder_level %}badge-warning{% else %}badge-success{% endif %}">
+                  {{ p.stock_qty }}
+                </span>
+              </td>
+              <td class="text-muted">{{ p.reorder_level }}</td>
+              <td>
+                <button class="btn btn-secondary btn-sm" onclick="openAdjust({{ p.id }}, '{{ p.name }}', {{ p.stock_qty }})">
+                  <i class="fa-solid fa-sliders"></i> Adjust
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOVEMENTS LOG -->
+  <div class="card">
+    <div class="card-header"><div class="card-title">Recent Stock Movements</div></div>
+    <div class="card-body" style="padding-top:12px;">
+      <div style="max-height:460px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr><th>Product</th><th>Type</th><th>Qty</th><th>Reason</th><th>Date</th></tr>
+          </thead>
+          <tbody>
+            {% for m in movements %}
+            <tr>
+              <td style="font-size:13px;">{{ m.product.name if m.product else 'Unknown' }}</td>
+              <td>
+                {% set mt = m.movement_type %}
+                {% if mt == 'Sale' %}
+                  <span class="badge badge-warning">🛒 Sale</span>
+                {% elif mt == 'Addition' %}
+                  <span class="badge badge-success">➕ Added</span>
+                {% elif mt == 'Deduction' %}
+                  <span class="badge badge-danger">➖ Deducted</span>
+                {% elif mt == 'Adjustment' %}
+                  <span class="badge badge-info">🔧 Adjusted</span>
+                {% elif mt == 'VoidRestore' %}
+                  <span class="badge badge-success">↩ Void Restored</span>
+                {% elif mt == 'RefundRestore' %}
+                  <span class="badge badge-success">↩ Refund Restored</span>
+                {% else %}
+                  <span class="badge badge-muted">{{ mt }}</span>
+                {% endif %}
+              </td>
+              <td style="font-weight:600;color:{% if m.quantity and m.quantity > 0 %}var(--success){% else %}var(--danger){% endif %};">
+                {% if m.quantity and m.quantity > 0 %}+{% endif %}{{ m.quantity }}
+              </td>
+              <td class="text-muted" style="font-size:12px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.reason or '—' }}</td>
+              <td class="text-muted" style="font-size:11px;white-space:nowrap;">{{ m.created_at.strftime('%m/%d %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted);">No movements recorded</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADJUST STOCK MODAL -->
+<div class="modal-backdrop" id="modal-adjust">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div class="modal-title">Adjust Stock</div>
+      <button class="modal-close" onclick="closeModal('modal-adjust')">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--surface2);border-radius:8px;padding:14px;margin-bottom:18px;">
+        <div id="adj-name" style="font-weight:700;font-size:15px;margin-bottom:4px;"></div>
+        <div style="font-size:13px;color:var(--muted);">Current stock: <span id="adj-current" style="color:var(--text);font-weight:600;"></span></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Adjustment Type</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="cursor:pointer;">
+            <input type="radio" name="adj-type" value="add" checked onchange="updatePreview()"/>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;font-size:13px;transition:all .15s;" id="type-add">
+              <i class="fa-solid fa-plus" style="color:var(--success);"></i> Add Stock
+            </div>
+          </label>
+          <label style="cursor:pointer;">
+            <input type="radio" name="adj-type" value="remove" onchange="updatePreview()"/>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;font-size:13px;transition:all .15s;" id="type-remove">
+              <i class="fa-solid fa-minus" style="color:var(--danger);"></i> Remove Stock
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Quantity</label>
+        <input type="number" id="adj-qty" class="form-control" placeholder="Enter quantity" min="1" oninput="updatePreview()"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reason</label>
+        <input type="text" id="adj-reason" class="form-control" placeholder="e.g. Stock count, Damaged goods…"/>
+      </div>
+      <div id="adj-preview" style="background:var(--surface2);border-radius:8px;padding:12px;font-size:13px;text-align:center;color:var(--muted);display:none;">
+        New stock will be: <span id="adj-new-qty" style="font-size:17px;font-weight:800;font-family:'Syne',sans-serif;"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-adjust')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="submitAdjust()">Apply Adjustment</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let adjProductId = null, adjCurrent = 0;
+
+function openAdjust(id, name, current) {
+  adjProductId = id; adjCurrent = current;
+  document.getElementById('adj-name').textContent = name;
+  document.getElementById('adj-current').textContent = current;
+  document.getElementById('adj-qty').value = '';
+  document.getElementById('adj-reason').value = '';
+  document.getElementById('adj-preview').style.display = 'none';
+  document.querySelector('input[name="adj-type"][value="add"]').checked = true;
+  openModal('modal-adjust');
+}
+
+function updatePreview() {
+  const qty = parseInt(document.getElementById('adj-qty').value) || 0;
+  const type = document.querySelector('input[name="adj-type"]:checked').value;
+  const newQty = type === 'add' ? adjCurrent + qty : adjCurrent - qty;
+  const preview = document.getElementById('adj-preview');
+  const newSpan = document.getElementById('adj-new-qty');
+  if (qty > 0) {
+    preview.style.display = 'block';
+    newSpan.textContent = newQty;
+    newSpan.style.color = newQty < 0 ? 'var(--danger)' : newQty <= 5 ? 'var(--warning)' : 'var(--success)';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+async function submitAdjust() {
+  const qty = parseInt(document.getElementById('adj-qty').value);
+  const type = document.querySelector('input[name="adj-type"]:checked').value;
+  const reason = document.getElementById('adj-reason').value.trim();
+  if (!qty || qty < 1) { showToast('Enter a valid quantity', 'danger'); return; }
+  const delta = type === 'add' ? qty : -qty;
+  try {
+    const res = await fetch('/api/stock/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_id: adjProductId, quantity: delta, reason: reason || 'Manual Adjustment' })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Stock updated successfully', 'success');
+      closeModal('modal-adjust');
+      setTimeout(() => location.reload(), 800);
+    } else {
+      showToast(data.message || 'Failed to update stock', 'danger');
+    }
+  } catch(e) { showToast('Network error', 'danger'); }
+}
+
+function filterInventory() {
+  const q = document.getElementById('inv-search').value.toLowerCase();
+  const sf = document.getElementById('inv-stock-filter').value;
+  document.querySelectorAll('#inv-table tbody tr[data-name]').forEach(row => {
+    const nameOk = row.dataset.name.includes(q);
+    const qty = parseInt(row.dataset.qty), reorder = parseInt(row.dataset.reorder);
+    const stockOk = !sf
+      || (sf === 'out' && qty <= 0)
+      || (sf === 'low' && qty > 0 && qty <= reorder)
+      || (sf === 'ok' && qty > reorder);
+    row.style.display = nameOk && stockOk ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AntiGravity POS{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('pos.terminal') }}" class="btn btn-primary"><i class="fa-solid fa-cash-register"></i> Open POS</a>
+{% endblock %}
+
+{% block content %}
+<!-- STAT CARDS -->
+<div class="stats-grid">
+  <div class="stat-card" style="--accent-clr:#f5a623;">
+    <div class="stat-label">Today's Revenue</div>
+    <div class="stat-value">{{ settings.currency_symbol if settings else "$" }}{{ "%.2f"|format(revenue) }}</div>
+    <div class="stat-sub">Completed orders today</div>
+    <i class="fa-solid fa-dollar-sign stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#3498db;">
+    <div class="stat-label">Orders Today</div>
+    <div class="stat-value">{{ orders_count }}</div>
+    <div class="stat-sub">Transactions processed</div>
+    <i class="fa-solid fa-receipt stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#2ecc71;">
+    <div class="stat-label">Active Products</div>
+    <div class="stat-value">{{ products_count }}</div>
+    <div class="stat-sub">In your catalogue</div>
+    <i class="fa-solid fa-box stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:{% if low_stock_count > 0 %}#e74c3c{% else %}#2ecc71{% endif %};">
+    <div class="stat-label">Low Stock Items</div>
+    <div class="stat-value" style="color:{% if low_stock_count > 0 %}var(--danger){% else %}var(--success){% endif %};">{{ low_stock_count }}</div>
+    <div class="stat-sub">Need restocking</div>
+    <i class="fa-solid fa-triangle-exclamation stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#9b59b6;">
+    <div class="stat-label">Total Customers</div>
+    <div class="stat-value">{{ total_customers }}</div>
+    <div class="stat-sub">Registered accounts</div>
+    <i class="fa-solid fa-users stat-icon"></i>
+  </div>
+</div>
+
+<!-- REVENUE CHART + LOW STOCK -->
+<div class="grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Revenue — Last 7 Days</div>
+      <a href="{{ url_for('admin.reports') }}" class="btn btn-secondary btn-sm">Full Report</a>
+    </div>
+    <div class="card-body">
+      <canvas id="revenueChart" height="180"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-triangle-exclamation text-danger" style="font-size:13px;"></i> Low Stock Alert</div>
+      <a href="{{ url_for('admin.inventory') }}" class="btn btn-secondary btn-sm">Manage</a>
+    </div>
+    <div class="card-body" style="padding-top:12px;">
+      {% if low_stock_items %}
+        {% for p in low_stock_items %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
+          <div>
+            <div style="font-size:13.5px;font-weight:500;">{{ p.name }}</div>
+            <div style="font-size:11px;color:var(--muted);">SKU: {{ p.sku }}</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge {% if p.stock_qty <= 0 %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ p.stock_qty }} left
+            </span>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Reorder: {{ p.reorder_level }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="text-align:center;padding:32px 0;color:var(--muted);">
+          <i class="fa-solid fa-circle-check" style="font-size:28px;color:var(--success);display:block;margin-bottom:10px;"></i>
+          All stock levels are healthy
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- RECENT ORDERS -->
+<div class="card">
+  <div class="card-header" style="padding:18px 20px;">
+    <div class="card-title">Recent Orders</div>
+    <div style="display:flex;gap:8px;">
+      <a href="{{ url_for('admin.orders') }}" class="btn btn-secondary btn-sm">View All</a>
+      <a href="{{ url_for('admin.export_orders') }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-download"></i> Export CSV</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Time</th>
+          <th>Customer</th>
+          <th>Payment</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in recent_orders %}
+        <tr>
+          <td class="font-syne fw-700" style="color:var(--accent);">{{ order.order_number }}</td>
+          <td class="text-muted">{{ order.created_at.strftime('%H:%M') }}</td>
+          <td>{{ order.customer.name if order.customer else '<span class="text-muted">Guest</span>'|safe }}</td>
+          <td>
+            <span class="badge badge-muted">
+              <i class="fa-solid fa-{% if order.payment_method == 'Cash' %}money-bill{% elif order.payment_method == 'Card' %}credit-card{% else %}wallet{% endif %}" style="font-size:10px;"></i>
+              {{ order.payment_method }}
+            </span>
+          </td>
+          <td class="fw-700">${{ "%.2f"|format(order.total) }}</td>
+          <td>
+            <span class="badge badge-{% if order.status == 'Completed' %}success{% elif order.status == 'Voided' %}danger{% else %}warning{% endif %}">
+              {{ order.status }}
+            </span>
+          </td>
+          <td>
+            <a href="{{ url_for('pos.print_receipt', order_id=order.id) }}" class="btn btn-secondary btn-icon btn-sm" title="Print" target="_blank">
+              <i class="fa-solid fa-print"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted);">No orders today yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+const weekData = {{ week_revenue | tojson }};
+const ctx = document.getElementById('revenueChart').getContext('2d');
+const gradient = ctx.createLinearGradient(0, 0, 0, 180);
+gradient.addColorStop(0, 'rgba(245,166,35,0.3)');
+gradient.addColorStop(1, 'rgba(245,166,35,0)');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: weekData.map(d => d.date.slice(5)),
+    datasets: [{
+      data: weekData.map(d => d.revenue),
+      borderColor: '#f5a623',
+      backgroundColor: gradient,
+      borderWidth: 2.5,
+      pointBackgroundColor: '#f5a623',
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      fill: true,
+      tension: 0.4
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false }, tooltip: {
+      backgroundColor: '#1c1c2e', borderColor: '#2a2a3d', borderWidth: 1,
+      titleColor: '#e8e8f0', bodyColor: '#f5a623',
+      callbacks: { label: ctx => ' $' + ctx.parsed.y.toFixed(2) }
+    }},
+    scales: {
+      x: { grid: { color: '#2a2a3d' }, ticks: { color: '#6b6b8a', font: { size: 11 } } },
+      y: { grid: { color: '#2a2a3d' }, ticks: { color: '#6b6b8a', font: { size: 11 }, callback: v => '$'+v } }
+    }
+  }
+});
+</script>
+{% endblock %}

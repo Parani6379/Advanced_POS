@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}AntiGravity POS{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root {
+      --bg: #0d0d14;
+      --surface: #13131f;
+      --surface2: #1c1c2e;
+      --border: #2a2a3d;
+      --accent: #f5a623;
+      --accent2: #ff6b6b;
+      --text: #e8e8f0;
+      --muted: #6b6b8a;
+      --success: #2ecc71;
+      --danger: #e74c3c;
+      --info: #3498db;
+      --warning: #f39c12;
+      --gold: #ffd700;
+      --sidebar-w: 240px;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; min-height: 100vh; display: flex; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh;
+      z-index: 100; overflow-y: auto;
+    }
+    .sidebar-brand {
+      padding: 24px 20px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .brand-icon {
+      width: 38px; height: 38px; background: linear-gradient(135deg, var(--accent), #e08c00);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; color: #000; font-family: 'Syne', sans-serif;
+    }
+    .brand-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; color: var(--text); line-height: 1.1; }
+    .brand-text span { display: block; font-size: 10px; font-weight: 400; color: var(--muted); font-family: 'DM Sans', sans-serif; }
+
+    .sidebar-nav { padding: 16px 12px; flex: 1; }
+    .nav-section { margin-bottom: 24px; }
+    .nav-label { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); padding: 0 8px; margin-bottom: 6px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+      color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500;
+      transition: all 0.18s; cursor: pointer; border: none; background: none; width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: rgba(245,166,35,0.12); color: var(--accent); }
+    .nav-item i { width: 18px; text-align: center; font-size: 13px; }
+    .nav-badge { margin-left: auto; background: var(--accent2); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 20px; }
+
+    .sidebar-footer { padding: 16px 12px; border-top: 1px solid var(--border); }
+    .user-card { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; background: var(--surface2); }
+    .user-avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #e08c00); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; color: #000; flex-shrink: 0; }
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-role { font-size: 11px; color: var(--muted); text-transform: capitalize; }
+    .logout-btn { color: var(--muted); text-decoration: none; font-size: 13px; padding: 2px 4px; border-radius: 4px; transition: color 0.15s; }
+    .logout-btn:hover { color: var(--danger); }
+
+    /* MAIN CONTENT */
+    .main-content { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      height: 60px; border-bottom: 1px solid var(--border); background: var(--surface);
+      display: flex; align-items: center; padding: 0 28px; gap: 16px; position: sticky; top: 0; z-index: 50;
+    }
+    .topbar-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; flex: 1; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .page-body { padding: 28px; flex: 1; }
+
+    /* CARDS */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .card-header { padding: 18px 20px 0; display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; color: var(--text); }
+    .card-body { padding: 20px; }
+
+    /* STAT CARDS */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; position: relative; overflow: hidden; }
+    .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background: linear-gradient(90deg, var(--accent-clr, var(--accent)), transparent); }
+    .stat-label { font-size: 11px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .stat-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--text); line-height: 1; }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .stat-icon { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 36px; opacity: 0.06; }
+
+    /* TABLES */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 12px 14px; border-bottom: 1px solid rgba(42,42,61,0.5); font-size: 13.5px; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; border: none; cursor: pointer; text-decoration: none; transition: all 0.15s; white-space: nowrap; }
+    .btn-primary { background: var(--accent); color: #000; font-weight: 700; }
+    .btn-primary:hover { background: #e09c1a; transform: translateY(-1px); }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: rgba(231,76,60,0.15); color: var(--danger); border: 1px solid rgba(231,76,60,0.3); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-success { background: rgba(46,204,113,0.15); color: var(--success); border: 1px solid rgba(46,204,113,0.3); }
+    .btn-success:hover { background: var(--success); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 6px; }
+
+    /* BADGES */
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-success { background: rgba(46,204,113,0.15); color: var(--success); }
+    .badge-danger { background: rgba(231,76,60,0.15); color: var(--danger); }
+    .badge-warning { background: rgba(243,156,18,0.15); color: var(--warning); }
+    .badge-info { background: rgba(52,152,219,0.15); color: var(--info); }
+    .badge-muted { background: rgba(107,107,138,0.15); color: var(--muted); }
+    .badge-gold { background: rgba(255,215,0,0.15); color: var(--gold); }
+
+    /* FORMS */
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .form-control {
+      width: 100%; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 14px; font-family: 'DM Sans', sans-serif;
+      transition: border-color 0.15s; outline: none;
+    }
+    .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245,166,35,0.1); }
+    .form-control::placeholder { color: var(--muted); }
+    select.form-control option { background: var(--surface2); color: var(--text); }
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+
+    /* MODALS */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.15s; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+    .modal-header { padding: 20px 24px 0; display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 17px; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px; border-radius: 4px; transition: color 0.15s; }
+    .modal-close:hover { color: var(--text); }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer { padding: 0 24px 20px; display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ALERTS */
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: 13.5px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px; }
+    .alert-success { background: rgba(46,204,113,0.1); border: 1px solid rgba(46,204,113,0.3); color: var(--success); }
+    .alert-danger { background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3); color: var(--danger); }
+    .alert-warning { background: rgba(243,156,18,0.1); border: 1px solid rgba(243,156,18,0.3); color: var(--warning); }
+    .alert-info { background: rgba(52,152,219,0.1); border: 1px solid rgba(52,152,219,0.3); color: var(--info); }
+
+    /* UTILS */
+    .flex { display: flex; }
+    .flex-center { display: flex; align-items: center; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .ml-auto { margin-left: auto; }
+    .mb-4 { margin-bottom: 16px; }
+    .mb-6 { margin-bottom: 24px; }
+    .text-muted { color: var(--muted); }
+    .text-accent { color: var(--accent); }
+    .text-success { color: var(--success); }
+    .text-danger { color: var(--danger); }
+    .text-right { text-align: right; }
+    .font-syne { font-family: 'Syne', sans-serif; }
+    .fw-700 { font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .page-body > * { animation: slideUp 0.25s ease both; }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* TOAST */
+    #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 16px; font-size: 13px; color: var(--text); box-shadow: var(--shadow); animation: slideUp 0.2s ease; min-width: 260px; max-width: 360px; }
+    .toast.toast-success { border-left-color: var(--success); }
+    .toast.toast-danger { border-left-color: var(--danger); }
+    .toast.toast-warning { border-left-color: var(--warning); }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">AG</div>
+      <div class="brand-text">AntiGravity<span>Point of Sale</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      {% if current_user.role == 'admin' %}
+      <div class="nav-section">
+        <div class="nav-label">Overview</div>
+        <a href="{{ url_for('admin.dashboard') }}" class="nav-item {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i> Dashboard
+        </a>
+        <a href="{{ url_for('admin.reports') }}" class="nav-item {% if request.endpoint == 'admin.reports' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i> Reports
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Store</div>
+        <a href="{{ url_for('admin.products') }}" class="nav-item {% if request.endpoint == 'admin.products' %}active{% endif %}">
+          <i class="fa-solid fa-box"></i> Products
+        </a>
+        <a href="{{ url_for('admin.categories') }}" class="nav-item {% if request.endpoint == 'admin.categories' %}active{% endif %}">
+          <i class="fa-solid fa-tags"></i> Categories
+        </a>
+        <a href="{{ url_for('admin.inventory') }}" class="nav-item {% if request.endpoint == 'admin.inventory' %}active{% endif %}">
+          <i class="fa-solid fa-warehouse"></i> Inventory
+        </a>
+        <a href="{{ url_for('admin.discounts') }}" class="nav-item {% if request.endpoint == 'admin.discounts' %}active{% endif %}">
+          <i class="fa-solid fa-percent"></i> Discounts
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Sales</div>
+        <a href="{{ url_for('pos.terminal') }}" class="nav-item">
+          <i class="fa-solid fa-cash-register"></i> POS Terminal
+        </a>
+        <a href="{{ url_for('admin.orders') }}" class="nav-item {% if request.endpoint == 'admin.orders' %}active{% endif %}">
+          <i class="fa-solid fa-receipt"></i> Orders
+        </a>
+        <a href="{{ url_for('admin.customers') }}" class="nav-item {% if request.endpoint == 'admin.customers' %}active{% endif %}">
+          <i class="fa-solid fa-users"></i> Customers
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">System</div>
+        <a href="{{ url_for('admin.staff') }}" class="nav-item {% if request.endpoint == 'admin.staff' %}active{% endif %}">
+          <i class="fa-solid fa-user-tie"></i> Staff
+        </a>
+        <a href="{{ url_for('admin.notifications') }}" class="nav-item {% if request.endpoint == 'admin.notifications' %}active{% endif %}">
+          <i class="fa-solid fa-bell"></i> Notifications
+        </a>
+        <a href="{{ url_for('admin.settings') }}" class="nav-item {% if request.endpoint == 'admin.settings' %}active{% endif %}">
+          <i class="fa-solid fa-gear"></i> Settings
+        </a>
+      </div>
+      {% elif current_user.role in ['manager', 'cashier'] %}
+      <div class="nav-section">
+        <a href="{{ url_for('pos.terminal') }}" class="nav-item {% if request.endpoint == 'pos.terminal' %}active{% endif %}">
+          <i class="fa-solid fa-cash-register"></i> POS Terminal
+        </a>
+        <a href="{{ url_for('admin.orders') }}" class="nav-item {% if request.endpoint == 'admin.orders' %}active{% endif %}">
+          <i class="fa-solid fa-receipt"></i> Orders
+        </a>
+        {% if current_user.role == 'manager' %}
+        <a href="{{ url_for('admin.inventory') }}" class="nav-item {% if request.endpoint == 'admin.inventory' %}active{% endif %}">
+          <i class="fa-solid fa-warehouse"></i> Inventory
+        </a>
+        <a href="{{ url_for('admin.reports') }}" class="nav-item {% if request.endpoint == 'admin.reports' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i> Reports
+        </a>
+        {% endif %}
+      </div>
+      {% elif current_user.role == 'customer' %}
+      <div class="nav-section">
+        <a href="{{ url_for('customer.dashboard') }}" class="nav-item {% if request.endpoint == 'customer.dashboard' %}active{% endif %}">
+          <i class="fa-solid fa-house"></i> My Dashboard
+        </a>
+        <a href="{{ url_for('customer.orders') }}" class="nav-item {% if request.endpoint == 'customer.orders' %}active{% endif %}">
+          <i class="fa-solid fa-receipt"></i> My Orders
+        </a>
+        <a href="{{ url_for('customer.profile') }}" class="nav-item {% if request.endpoint == 'customer.profile' %}active{% endif %}">
+          <i class="fa-solid fa-user"></i> Profile
+        </a>
+      </div>
+      {% endif %}
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">{{ current_user.username[0].upper() }}</div>
+        <div class="user-info">
+          <div class="user-name">{{ current_user.username }}</div>
+          <div class="user-role">{{ current_user.role }}</div>
+        </div>
+        <a href="{{ url_for('auth.logout') }}" class="logout-btn" title="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </div>
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div style="padding: 16px 28px 0;">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }}">
+              <i class="fa-solid fa-{{ 'circle-check' if category == 'success' else 'triangle-exclamation' if category in ['warning','error','danger'] else 'circle-info' }}"></i>
+              <span>{{ message|safe }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="page-body">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container"></div>
+
+  <script>
+    function showToast(msg, type='info') {
+      const c = document.getElementById('toast-container');
+      const t = document.createElement('div');
+      t.className = `toast toast-${type}`;
+      t.textContent = msg;
+      c.appendChild(t);
+      setTimeout(() => t.style.opacity = '0', 2800);
+      setTimeout(() => t.remove(), 3200);
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('.modal-backdrop').forEach(m => {
+      m.addEventListener('click', e => { if(e.target === m) m.classList.remove('open'); });
+    });
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

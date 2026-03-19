@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard — AntiGravity POS{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+
+{% block content %}
+{% if customer %}
+
+<!-- LOYALTY HERO CARD -->
+<div style="background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);border:1px solid var(--border);border-radius:16px;padding:28px 32px;margin-bottom:24px;position:relative;overflow:hidden;">
+  <div style="position:absolute;right:-40px;top:-40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(245,166,35,0.07),transparent 70%);pointer-events:none;"></div>
+  <div style="position:absolute;left:-20px;bottom:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(52,152,219,0.05),transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;position:relative;">
+    <div style="width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#e08c00);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:26px;color:#000;flex-shrink:0;box-shadow:0 8px 24px rgba(245,166,35,0.3);">
+      {{ customer.name[0].upper() }}
+    </div>
+    <div style="flex:1;">
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--text);">{{ customer.name }}</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:3px;">
+        {% if customer.email %}{{ customer.email }}{% endif %}
+        {% if customer.phone %} · {{ customer.phone }}{% endif %}
+      </div>
+      <div style="margin-top:8px;">
+        <span class="badge {% if customer.tier == 'Platinum' %}badge-gold{% elif customer.tier == 'Gold' %}badge-warning{% elif customer.tier == 'Silver' %}badge-muted{% else %}badge-info{% endif %}" style="font-size:12px;padding:5px 12px;">
+          {% if customer.tier == 'Platinum' %}👑{% elif customer.tier == 'Gold' %}🥇{% elif customer.tier == 'Silver' %}🥈{% else %}🥉{% endif %}
+          {{ customer.tier }} Member
+        </span>
+      </div>
+    </div>
+    <div style="text-align:right;flex-shrink:0;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:4px;">Loyalty Points</div>
+      <div style="font-family:'Syne',sans-serif;font-size:36px;font-weight:800;color:var(--accent);line-height:1;">{{ customer.loyalty_points | int }}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">points earned</div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS ROW -->
+<div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px;">
+  <div class="stat-card" style="--accent-clr:var(--success);">
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-value">${{ "%.0f"|format(customer.total_spent) }}</div>
+    <div class="stat-sub">Lifetime purchases</div>
+    <i class="fa-solid fa-wallet stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#3498db;">
+    <div class="stat-label">Total Orders</div>
+    <div class="stat-value">{{ customer.orders.count() }}</div>
+    <div class="stat-sub">Transactions</div>
+    <i class="fa-solid fa-receipt stat-icon"></i>
+  </div>
+  <div class="stat-card" style="--accent-clr:#9b59b6;">
+    <div class="stat-label">Member Since</div>
+    <div class="stat-value" style="font-size:20px;">{{ customer.created_at.strftime('%b %Y') }}</div>
+    <div class="stat-sub">{{ customer.created_at.strftime('%Y-%m-%d') }}</div>
+    <i class="fa-solid fa-calendar stat-icon"></i>
+  </div>
+</div>
+
+<!-- TIER PROGRESS BAR -->
+{% if customer.total_spent < 5000 %}
+{% set tier_data = [
+  ('Bronze', 0, 500, 'Silver'),
+  ('Silver', 500, 2000, 'Gold'),
+  ('Gold', 2000, 5000, 'Platinum')
+] %}
+{% for tier_name, tier_min, tier_max, next_name in tier_data %}
+{% if customer.total_spent >= tier_min and customer.total_spent < tier_max %}
+<div class="card mb-6">
+  <div class="card-header"><div class="card-title"><i class="fa-solid fa-chart-line" style="color:var(--accent);margin-right:8px;"></i>Progress to {{ next_name }}</div></div>
+  <div class="card-body">
+    {% set progress = ((customer.total_spent - tier_min) / (tier_max - tier_min) * 100) | round | int %}
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px;">
+      <span style="color:var(--muted);">{{ tier_name }} — ${{ "%.0f"|format(customer.total_spent) }}</span>
+      <span style="color:var(--accent);font-weight:600;">${{ "%.0f"|format(tier_max - customer.total_spent) }} more to {{ next_name }}</span>
+    </div>
+    <div style="height:10px;background:var(--surface2);border-radius:5px;overflow:hidden;">
+      <div style="height:100%;width:{{ [progress,100]|min }}%;background:linear-gradient(90deg,var(--accent),#e08c00);border-radius:5px;transition:width 0.8s ease;"></div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px;text-align:right;">{{ progress }}% to next tier</div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+{% else %}
+<div class="card mb-6">
+  <div class="card-body" style="text-align:center;padding:20px;">
+    <div style="font-size:28px;margin-bottom:8px;">👑</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;color:var(--gold);font-size:16px;">Platinum Member — Highest Tier Achieved!</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:4px;">Thank you for your loyalty. You enjoy our best rewards.</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- RECENT ORDERS -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Recent Orders</div>
+    <a href="{{ url_for('customer.orders') }}" class="btn btn-sm btn-secondary">View All Orders</a>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Order #</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for order in recent_orders %}
+          <tr>
+            <td style="font-family:'Syne',sans-serif;font-weight:700;color:var(--accent);font-size:12px;">{{ order.order_number }}</td>
+            <td class="text-muted" style="font-size:12px;">{{ order.created_at.strftime('%b %d, %Y') }}</td>
+            <td class="text-muted">{{ order.items.count() }} item{{ 's' if order.items.count() != 1 }}</td>
+            <td style="font-weight:700;">${{ "%.2f"|format(order.total) }}</td>
+            <td>
+              <span class="badge {% if order.status == 'Completed' %}badge-success{% elif order.status == 'Voided' %}badge-danger{% else %}badge-warning{% endif %}">
+                {{ order.status }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" style="text-align:center;padding:36px;color:var(--muted);">
+              <i class="fa-solid fa-bag-shopping" style="font-size:32px;display:block;margin-bottom:10px;opacity:.3;"></i>
+              No orders yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- NO CUSTOMER PROFILE LINKED -->
+<div class="card">
+  <div class="card-body" style="text-align:center;padding:56px;">
+    <i class="fa-solid fa-user-slash" style="font-size:48px;color:var(--muted);display:block;margin-bottom:16px;opacity:.4;"></i>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:20px;margin-bottom:8px;">Profile Not Linked</div>
+    <div class="text-muted" style="max-width:360px;margin:0 auto;line-height:1.7;">
+      Your account has not yet been linked to a customer profile. Please visit the store or contact a staff member to set up your loyalty account.
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

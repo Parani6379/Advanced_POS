@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 24px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%); padding: 28px 32px; }
+  .header-icon { font-size: 36px; margin-bottom: 8px; }
+  .header h1 { color: #fff; font-size: 20px; margin: 0; font-weight: 800; }
+  .header p { color: rgba(255,255,255,0.75); font-size: 13px; margin: 4px 0 0; }
+  .body { padding: 32px; }
+  .product-card {
+    background: #fff8f7; border: 1px solid #fde8e8; border-radius: 12px; padding: 20px; margin: 20px 0;
+  }
+  .product-name { font-size: 18px; font-weight: 800; color: #1a1a2e; margin-bottom: 4px; }
+  .product-sku { font-size: 12px; color: #999; margin-bottom: 16px; }
+  .stock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stock-item { background: #fff; border-radius: 8px; padding: 14px; text-align: center; border: 1px solid #eee; }
+  .stock-num { font-size: 28px; font-weight: 800; }
+  .stock-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #999; margin-top: 4px; }
+  .stock-num.danger { color: #e74c3c; }
+  .stock-num.warning { color: #f39c12; }
+  .btn { display: inline-block; padding: 13px 28px; background: #1a1a2e; color: #f5a623; font-weight: 700; text-decoration: none; border-radius: 8px; font-size: 14px; margin-top: 20px; }
+  p { color: #555; font-size: 14px; line-height: 1.7; margin: 0 0 16px; }
+  .footer { background: #f8f9fa; padding: 18px 32px; text-align: center; font-size: 12px; color: #aaa; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="header">
+      <div class="header-icon">⚠️</div>
+      <h1>Low Stock Alert</h1>
+      <p>{{ settings.business_name if settings else 'AntiGravity POS' }} — Inventory Notification</p>
+    </div>
+    <div class="body">
+      <p>A product in your inventory has reached or fallen below its reorder threshold. Immediate restocking is recommended to avoid stockouts.</p>
+
+      <div class="product-card">
+        <div class="product-name">{{ product.name }}</div>
+        <div class="product-sku">SKU: {{ product.sku }}{% if product.barcode %} &nbsp;·&nbsp; Barcode: {{ product.barcode }}{% endif %}</div>
+        <div class="stock-grid">
+          <div class="stock-item">
+            <div class="stock-num {% if product.stock_qty <= 0 %}danger{% else %}warning{% endif %}">
+              {{ product.stock_qty }}
+            </div>
+            <div class="stock-label">Units Remaining</div>
+          </div>
+          <div class="stock-item">
+            <div class="stock-num" style="color:#1a1a2e;">{{ product.reorder_level }}</div>
+            <div class="stock-label">Reorder Level</div>
+          </div>
+        </div>
+      </div>
+
+      <p style="font-size:13px;color:#777;">
+        {% if product.stock_qty <= 0 %}
+          🔴 <strong>This product is out of stock.</strong> Customers cannot purchase it until restocked.
+        {% else %}
+          🟡 <strong>Stock is critically low.</strong> At the current rate of sales, this product may sell out soon.
+        {% endif %}
+      </p>
+
+      <p style="font-size:13px;color:#777;">Log in to the admin panel to adjust stock levels or place a restock order.</p>
+    </div>
+    <div class="footer">
+      {{ settings.business_name if settings else 'AntiGravity POS' }}
+      {% if settings and settings.phone %} &nbsp;·&nbsp; {{ settings.phone }}{% endif %}
+      <br/>Automated inventory alert — sent to store administrators only.
+    </div>
+  </div>
+</div>
+</body>
+</html>

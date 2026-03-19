@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Receipt — {{ order.order_number }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Courier New', monospace; font-size: 13px; background: #fff; color: #000; padding: 20px; max-width: 340px; margin: 0 auto; }
+
+  .center { text-align: center; }
+  .bold { font-weight: bold; }
+  .divider { border: none; border-top: 1px dashed #999; margin: 10px 0; }
+  .divider-solid { border: none; border-top: 2px solid #000; margin: 10px 0; }
+
+  .header { text-align: center; margin-bottom: 14px; }
+  .header .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+  .header .tagline { font-size: 11px; color: #555; margin-top: 2px; }
+  .header .contact { font-size: 11px; margin-top: 4px; }
+
+  .meta { font-size: 12px; margin-bottom: 10px; }
+  .meta div { display: flex; justify-content: space-between; padding: 2px 0; }
+
+  .items-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  .items-table th { font-size: 11px; text-align: left; border-bottom: 1px solid #000; padding: 4px 0; }
+  .items-table .th-right { text-align: right; }
+  .items-table td { padding: 5px 0; font-size: 12px; vertical-align: top; }
+  .items-table .td-right { text-align: right; white-space: nowrap; }
+  .items-table .item-name { max-width: 160px; }
+  .items-table .qty { text-align: center; width: 30px; }
+
+  .totals { margin: 8px 0; font-size: 13px; }
+  .totals .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .totals .row.grand { font-size: 16px; font-weight: bold; border-top: 2px solid #000; padding-top: 6px; margin-top: 4px; }
+
+  .payment { margin: 10px 0; font-size: 12px; }
+  .payment .row { display: flex; justify-content: space-between; }
+
+  .footer { text-align: center; font-size: 11px; color: #555; margin-top: 14px; line-height: 1.6; }
+
+  @media print {
+    body { padding: 0; }
+    .no-print { display: none !important; }
+    @page { margin: 5mm; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PRINT BUTTON - hidden on print -->
+<div class="no-print" style="display:flex;gap:8px;justify-content:center;margin-bottom:16px;">
+  <button onclick="window.print()" style="padding:8px 20px;background:#000;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;">🖨 Print</button>
+  <button onclick="window.close()" style="padding:8px 20px;background:#eee;color:#333;border:none;border-radius:6px;cursor:pointer;font-size:13px;">✕ Close</button>
+</div>
+
+<!-- RECEIPT -->
+<div class="header">
+  {% if settings.receipt_header %}
+    <div style="font-size:11px;margin-bottom:6px;">{{ settings.receipt_header }}</div>
+    <hr class="divider"/>
+  {% endif %}
+  <div class="store-name">{{ settings.business_name }}</div>
+  {% if settings.tagline %}<div class="tagline">{{ settings.tagline }}</div>{% endif %}
+  {% if settings.phone or settings.address %}
+  <div class="contact">
+    {% if settings.phone %}{{ settings.phone }}{% endif %}
+    {% if settings.address %}<br/>{{ settings.address }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<hr class="divider-solid"/>
+
+<div class="meta">
+  <div><span>Order #</span><span class="bold">{{ order.order_number }}</span></div>
+  <div><span>Date</span><span>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div>
+  <div><span>Cashier</span><span>{{ order.cashier.username if order.cashier else 'N/A' }}</span></div>
+  {% if order.customer %}
+  <div><span>Customer</span><span>{{ order.customer.name }}</span></div>
+  {% endif %}
+  <div><span>Payment</span><span>{{ order.payment_method }}</span></div>
+</div>
+
+<hr class="divider"/>
+
+<table class="items-table">
+  <thead>
+    <tr>
+      <th class="item-name">Item</th>
+      <th class="qty">Qty</th>
+      <th class="th-right">Price</th>
+      <th class="th-right">Total</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set currency = settings.currency_symbol or '$' %}
+    {% for item in order.items %}
+    <tr>
+      <td class="item-name">{{ item.product_name }}</td>
+      <td class="qty">{{ item.quantity }}</td>
+      <td class="td-right">{{ currency }}{{ "%.2f"|format(item.unit_price) }}</td>
+      <td class="td-right">{{ currency }}{{ "%.2f"|format(item.subtotal) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<hr class="divider"/>
+
+<div class="totals">
+  <div class="row"><span>Subtotal</span><span>{{ currency }}{{ "%.2f"|format(order.subtotal) }}</span></div>
+  <div class="row"><span>Tax ({{ (settings.tax_rate * 100)|round(1) }}%)</span><span>{{ currency }}{{ "%.2f"|format(order.tax_amount) }}</span></div>
+  {% if order.discount_amount > 0 %}
+  <div class="row" style="color:#c0392b;">
+    <span>Discount{% if order.discount_code %} ({{ order.discount_code }}){% endif %}</span>
+    <span>-{{ currency }}{{ "%.2f"|format(order.discount_amount) }}</span>
+  </div>
+  {% endif %}
+  <div class="row grand">
+    <span>TOTAL</span>
+    <span>{{ currency }}{{ "%.2f"|format(order.total) }}</span>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<div class="payment">
+  <div class="row"><span>Amount Paid</span><span>{{ currency }}{{ "%.2f"|format(order.amount_paid) }}</span></div>
+  <div class="row bold"><span>Change</span><span>{{ currency }}{{ "%.2f"|format(order.change_given) }}</span></div>
+</div>
+
+{% if settings.receipt_footer %}
+<hr class="divider"/>
+<div class="footer">{{ settings.receipt_footer }}</div>
+{% endif %}
+
+<div class="footer" style="margin-top:12px;">
+  *** Thank you for shopping at {{ settings.business_name }} ***
+</div>
+
+<script>
+  // Auto-print if opened from POS
+  if (window.opener) window.print();
+</script>
+</body>
+</html>

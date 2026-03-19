@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reset Password — AntiGravity POS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root{--bg:#0d0d14;--surface:#13131f;--surface2:#1c1c2e;--border:#2a2a3d;--accent:#f5a623;--text:#e8e8f0;--muted:#6b6b8a;--danger:#e74c3c;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;}
+    .wrap{width:100%;max-width:400px;padding:20px;}
+    .back{display:inline-flex;align-items:center;gap:7px;color:var(--muted);text-decoration:none;font-size:13px;margin-bottom:24px;transition:color .15s;}
+    .back:hover{color:var(--accent);}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;}
+    .icon-wrap{width:52px;height:52px;background:rgba(245,166,35,.12);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--accent);margin-bottom:18px;}
+    h1{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;margin-bottom:6px;}
+    p{font-size:13px;color:var(--muted);margin-bottom:24px;line-height:1.6;}
+    .form-group{margin-bottom:16px;}
+    .form-label{display:block;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+    .form-control{width:100%;padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-size:14px;outline:none;transition:border-color .15s;}
+    .form-control:focus{border-color:var(--accent);}
+    .btn{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),#e08c00);color:#000;font-family:'Syne',sans-serif;font-weight:800;font-size:15px;border:none;border-radius:9px;cursor:pointer;transition:all .2s;}
+    .btn:hover{transform:translateY(-1px);}
+    .alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;}
+    .alert-danger{background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.3);color:var(--danger);}
+    .alert-success{background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);color:#2ecc71;}
+    .alert-warning{background:rgba(243,156,18,.1);border:1px solid rgba(243,156,18,.3);color:#f39c12;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a href="{{ url_for('auth.login') }}" class="back"><i class="fa-solid fa-arrow-left"></i> Back to login</a>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ 'danger' if cat == 'error' else cat }}">{{ msg }}</div>
+      {% endfor %}{% endif %}
+    {% endwith %}
+    <div class="card">
+      <div class="icon-wrap"><i class="fa-solid fa-envelope-open-text"></i></div>
+      <h1>Reset your password</h1>
+      <p>Enter your registered email address. If it exists, we'll send you a one-time password.</p>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" name="email" class="form-control" placeholder="you@example.com" required autofocus/>
+        </div>
+        <button type="submit" class="btn">Send OTP <i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

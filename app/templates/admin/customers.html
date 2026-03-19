@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Customers — AntiGravity POS{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-primary" onclick="openModal('modal-add-customer')">
+    <i class="fa-solid fa-user-plus"></i> Add Customer
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- TIER SUMMARY STRIP -->
+<div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+  {% set tiers = [('Platinum','👑','#ffd700'),('Gold','🥇','#f39c12'),('Silver','🥈','#6b6b8a'),('Bronze','🥉','#3498db')] %}
+  {% for tier_name, icon, color in tiers %}
+  {% set count = customers | selectattr('tier','equalto',tier_name) | list | length %}
+  <div class="stat-card" style="flex:1;min-width:120px;padding:16px 18px;--accent-clr:{{ color }};">
+    <div style="font-size:22px;margin-bottom:4px;">{{ icon }}</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;">{{ count }}</div>
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.7px;">{{ tier_name }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- TABLE -->
+<div class="card">
+  <div class="card-header" style="padding:16px 20px;">
+    <div class="card-title">All Customers <span style="font-size:12px;color:var(--muted);font-weight:400;margin-left:8px;">{{ customers|length }} total</span></div>
+    <input type="text" id="cust-search" class="form-control" placeholder="Search name, email, phone…"
+      style="width:260px;" oninput="filterCustomers()"/>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-wrap">
+      <table id="cust-table">
+        <thead>
+          <tr>
+            <th>Customer</th><th>Contact</th><th>Tier</th>
+            <th>Loyalty Pts</th><th>Total Spent</th><th>Orders</th><th>Joined</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in customers %}
+          <tr data-search="{{ c.name|lower }} {{ (c.email or '')|lower }} {{ (c.phone or '')|lower }}">
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#e08c00);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#000;flex-shrink:0;">
+                  {{ c.name[0].upper() }}
+                </div>
+                <div style="font-weight:600;font-size:13.5px;">{{ c.name }}</div>
+              </div>
+            </td>
+            <td>
+              <div style="font-size:13px;">{{ c.email or '—' }}</div>
+              <div style="font-size:11px;color:var(--muted);">{{ c.phone or '' }}</div>
+            </td>
+            <td>
+              <span class="badge {% if c.tier == 'Platinum' %}badge-gold{% elif c.tier == 'Gold' %}badge-warning{% elif c.tier == 'Silver' %}badge-muted{% else %}badge-info{% endif %}">
+                {{ c.tier }}
+              </span>
+            </td>
+            <td style="font-weight:600;color:var(--accent);">{{ c.loyalty_points | int }}</td>
+            <td style="font-weight:600;">${{ "%.2f"|format(c.total_spent) }}</td>
+            <td class="text-muted">{{ c.orders.count() }}</td>
+            <td class="text-muted" style="font-size:12px;">{{ c.created_at.strftime('%b %d, %Y') }}</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-icon btn-sm" title="Edit"
+                  data-cid="{{ c.id }}"
+                  data-name="{{ c.name|e }}"
+                  data-email="{{ c.email or '' }}"
+                  data-phone="{{ c.phone or '' }}"
+                  onclick="openEditCustomer(this)">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button class="btn btn-danger btn-icon btn-sm" title="Delete"
+                  onclick="deleteCustomer({{ c.id }}, '{{ c.name|e }}')">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" style="text-align:center;padding:48px;color:var(--muted);">
+              <i class="fa-solid fa-users" style="font-size:36px;display:block;margin-bottom:12px;opacity:.3;"></i>
+              No customers yet. Add one manually or ask customers to register at<br/>
+              <code style="color:var(--accent);">/auth/register</code>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CUSTOMER MODAL -->
+<div class="modal-backdrop" id="modal-add-customer">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fa-solid fa-user-plus" style="color:var(--accent);margin-right:8px;"></i>Add Customer</div>
+      <button class="modal-close" onclick="closeModal('modal-add-customer')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_customer') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. James Carter"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" placeholder="customer@email.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" name="phone" class="form-control" placeholder="+1-555-0100"/>
+          </div>
+        </div>
+        <div class="alert alert-info" style="font-size:12px;margin-bottom:0;">
+          <i class="fa-solid fa-circle-info"></i>
+          Customer starts at <strong>Bronze</strong> tier with 0 loyalty points.
+          Tier upgrades automatically as they spend.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-customer')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Add Customer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- EDIT CUSTOMER MODAL -->
+<div class="modal-backdrop" id="modal-edit-customer">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="fa-solid fa-pen" style="color:var(--accent);margin-right:8px;"></i>Edit Customer</div>
+      <button class="modal-close" onclick="closeModal('modal-edit-customer')">&times;</button>
+    </div>
+    <form method="POST" id="edit-customer-form" action="#">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" name="name" id="edit-cust-name" class="form-control" required/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" id="edit-cust-email" class="form-control"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" name="phone" id="edit-cust-phone" class="form-control"/>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-customer')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- HIDDEN DELETE FORM -->
+<form id="delete-customer-form" method="POST" action="#" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filterCustomers() {
+  const q = document.getElementById('cust-search').value.toLowerCase();
+  document.querySelectorAll('#cust-table tbody tr[data-search]').forEach(row => {
+    row.style.display = row.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
+function openEditCustomer(btn) {
+  const form = document.getElementById('edit-customer-form');
+  form.action = '/admin/customers/' + btn.dataset.cid + '/edit';
+  document.getElementById('edit-cust-name').value  = btn.dataset.name;
+  document.getElementById('edit-cust-email').value = btn.dataset.email;
+  document.getElementById('edit-cust-phone').value = btn.dataset.phone;
+  openModal('modal-edit-customer');
+}
+
+function deleteCustomer(id, name) {
+  if (!confirm('Delete customer "' + name + '"?\n\nNote: Customers with existing orders cannot be deleted.')) return;
+  fetch('/api/customers/' + id, { method: 'DELETE' })
+  .then(r => r.json())
+  .then(d => {
+    if (d.success) { showToast(d.message, 'success'); setTimeout(() => location.reload(), 800); }
+    else showToast(d.message, 'danger');
+  })
+  .catch(() => showToast('Request failed', 'danger'));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Create Account — AntiGravity POS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root { --bg:#0d0d14;--surface:#13131f;--surface2:#1c1c2e;--border:#2a2a3d;--accent:#f5a623;--text:#e8e8f0;--muted:#6b6b8a;--danger:#e74c3c;--success:#2ecc71; }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
+    .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(245,166,35,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(245,166,35,0.03) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;}
+    .bg-glow{position:fixed;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(245,166,35,0.07) 0%,transparent 70%);top:-200px;right:-200px;pointer-events:none;}
+    .wrap{position:relative;z-index:1;width:100%;max-width:440px;padding:20px;}
+    .brand{text-align:center;margin-bottom:28px;}
+    .brand-icon{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),#e08c00);border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:#000;margin-bottom:12px;box-shadow:0 8px 24px rgba(245,166,35,0.3);}
+    .brand h1{font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--text);}
+    .brand p{color:var(--muted);font-size:13px;margin-top:4px;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,0.4);}
+    .alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+    .alert-danger{background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.3);color:var(--danger);}
+    .alert-success{background:rgba(46,204,113,0.1);border:1px solid rgba(46,204,113,0.3);color:var(--success);}
+    .form-group{margin-bottom:16px;}
+    .form-label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.7px;}
+    .input-wrap{position:relative;}
+    .input-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;}
+    .form-control{width:100%;padding:10px 14px 10px 38px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.15s;}
+    .form-control:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,166,35,0.1);}
+    .form-control::placeholder{color:var(--muted);}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .btn-submit{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),#e08c00);color:#000;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;border:none;border-radius:10px;cursor:pointer;transition:all 0.2s;margin-top:4px;}
+    .btn-submit:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(245,166,35,0.35);}
+    .footer-note{text-align:center;font-size:13px;color:var(--muted);margin-top:20px;}
+    .footer-note a{color:var(--accent);text-decoration:none;}
+    .footer-note a:hover{text-decoration:underline;}
+    .divider{height:1px;background:var(--border);margin:16px 0;}
+  </style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="wrap">
+  <div class="brand">
+    <div class="brand-icon">AG</div>
+    <h1>Create Account</h1>
+    <p>Join AntiGravity and start earning loyalty points</p>
+  </div>
+  <div class="card">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ 'danger' if cat == 'error' else cat }}">
+            <i class="fa-solid fa-{{ 'circle-check' if cat == 'success' else 'circle-exclamation' }}"></i> {{ msg }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Username *</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-user input-icon"></i>
+            <input type="text" name="username" class="form-control" placeholder="johndoe" required autocomplete="username"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-phone input-icon"></i>
+            <input type="tel" name="phone" class="form-control" placeholder="+1234567890"/>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address *</label>
+        <div class="input-wrap">
+          <i class="fa-solid fa-envelope input-icon"></i>
+          <input type="email" name="email" class="form-control" placeholder="you@example.com" required autocomplete="email"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Password *</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input type="password" name="password" class="form-control" placeholder="Min 8 chars" required minlength="8" autocomplete="new-password"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password *</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input type="password" name="confirm_password" class="form-control" placeholder="Repeat" required autocomplete="new-password"/>
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="btn-submit">Create Account <i class="fa-solid fa-arrow-right" style="margin-left:6px;"></i></button>
+    </form>
+
+    <div class="divider"></div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);">
+      Already have an account?
+      <a href="{{ url_for('auth.login') }}" style="color:var(--accent);text-decoration:none;font-weight:600;">Sign in →</a>
+    </div>
+  </div>
+  <div class="footer-note">AntiGravity Point of Sale &copy; 2024</div>
+</div>
+</body>
+</html>

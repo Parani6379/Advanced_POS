@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Orders — AntiGravity POS{% endblock %}
+{% block page_title %}Orders{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.export_orders') }}" class="btn btn-secondary"><i class="fa-solid fa-download"></i> Export CSV</a>
+{% endblock %}
+
+{% block content %}
+<!-- FILTER BAR -->
+<div class="card mb-4" style="padding:14px 18px;">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div style="position:relative;flex:1;min-width:200px;">
+      <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;"></i>
+      <input type="text" id="ord-search" class="form-control" placeholder="Search order # or customer…" style="padding-left:36px;" oninput="filterOrders()"/>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      {% for s in ['', 'Completed', 'Voided', 'Refunded'] %}
+      <a href="{{ url_for('admin.orders', status=s) }}" class="btn btn-sm {% if status_filter == s %}btn-primary{% else %}btn-secondary{% endif %}">
+        {{ s if s else 'All' }}
+      </a>
+      {% endfor %}
+      <input type="date" id="date-from" class="form-control" style="width:auto;" onchange="filterByDate()" title="From date"/>
+      <span class="text-muted" style="font-size:12px;">to</span>
+      <input type="date" id="date-to" class="form-control" style="width:auto;" onchange="filterByDate()" title="To date"/>
+      <button class="btn btn-secondary btn-sm" onclick="clearDates()">Clear</button>
+    </div>
+  </div>
+</div>
+
+<!-- ORDERS TABLE -->
+<div class="card">
+  <div class="table-wrap">
+    <table id="orders-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Date & Time</th>
+          <th>Customer</th>
+          <th>Cashier</th>
+          <th>Payment</th>
+          <th>Items</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders.items %}
+        <tr data-search="{{ order.order_number|lower }} {{ order.customer.name|lower if order.customer else 'guest' }}" data-date="{{ order.created_at.strftime('%Y-%m-%d') }}">
+          <td class="font-syne fw-700" style="color:var(--accent);">{{ order.order_number }}</td>
+          <td class="text-muted" style="white-space:nowrap;font-size:12px;">
+            {{ order.created_at.strftime('%Y-%m-%d') }}<br>
+            <span style="color:var(--muted);">{{ order.created_at.strftime('%H:%M') }}</span>
+          </td>
+          <td>{{ order.customer.name if order.customer else '<span class="text-muted">Guest</span>'|safe }}</td>
+          <td class="text-muted">{{ order.cashier.username if order.cashier else '—' }}</td>
+          <td>
+            <span class="badge badge-muted">
+              <i class="fa-solid fa-{% if order.payment_method == 'Cash' %}money-bill{% elif order.payment_method == 'Card' %}credit-card{% else %}wallet{% endif %}" style="font-size:10px;margin-right:3px;"></i>
+              {{ order.payment_method }}
+            </span>
+          </td>
+          <td class="text-muted">{{ order.items.count() }}</td>
+          <td class="fw-700">${{ "%.2f"|format(order.total) }}</td>
+          <td>
+            <span class="badge badge-{% if order.status == 'Completed' %}success{% elif order.status == 'Voided' %}danger{% else %}warning{% endif %}">
+              {{ order.status }}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button class="btn btn-secondary btn-icon btn-sm" onclick="viewOrder({{ order.id }})" title="View Details">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+              <a href="{{ url_for('pos.print_receipt', order_id=order.id) }}" class="btn btn-secondary btn-icon btn-sm" title="Print" target="_blank">
+                <i class="fa-solid fa-print"></i>
+              </a>
+              <a href="{{ url_for('pos.download_pdf', order_id=order.id) }}" class="btn btn-secondary btn-icon btn-sm" title="Download PDF">
+                <i class="fa-solid fa-file-pdf"></i>
+              </a>
+              {% if order.status == 'Completed' %}
+              <button class="btn btn-warning btn-icon btn-sm" onclick="sendReceipt({{ order.id }}, '{{ order.customer.email if order.customer and order.customer.email else '' }}', '{{ order.customer.phone if order.customer and order.customer.phone else '' }}')" title="Send Receipt">
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+              <button class="btn btn-danger btn-icon btn-sm" onclick="voidOrder({{ order.id }}, '{{ order.order_number }}')" title="Void">
+                <i class="fa-solid fa-ban"></i>
+              </button>
+              <button class="btn btn-secondary btn-icon btn-sm" onclick="refundOrder({{ order.id }}, '{{ order.order_number }}')" title="Refund">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">No orders found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- PAGINATION -->
+  {% if orders.pages > 1 %}
+  <div style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);">
+    <div class="text-muted" style="font-size:13px;">
+      Page {{ orders.page }} of {{ orders.pages }} &nbsp;·&nbsp; {{ orders.total }} total orders
+    </div>
+    <div style="display:flex;gap:6px;">
+      {% if orders.has_prev %}
+      <a href="{{ url_for('admin.orders', page=orders.prev_num, status=status_filter) }}" class="btn btn-secondary btn-sm">← Prev</a>
+      {% endif %}
+      {% if orders.has_next %}
+      <a href="{{ url_for('admin.orders', page=orders.next_num, status=status_filter) }}" class="btn btn-secondary btn-sm">Next →</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ORDER DETAIL MODAL -->
+<div class="modal-backdrop" id="modal-order-detail">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <div class="modal-title">Order Detail</div>
+      <button class="modal-close" onclick="closeModal('modal-order-detail')">×</button>
+    </div>
+    <div class="modal-body" id="order-detail-body">
+      <div style="text-align:center;padding:30px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CURRENCY = '{{ settings.currency_symbol if settings else "$" }}';
+function filterOrders() {
+  const q = document.getElementById('ord-search').value.toLowerCase();
+  document.querySelectorAll('#orders-table tbody tr[data-search]').forEach(row => {
+    row.style.display = row.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
+async function viewOrder(id) {
+  openModal('modal-order-detail');
+  document.getElementById('order-detail-body').innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>';
+  const res = await fetch(`/api/orders/${id}`);
+  const data = await res.json();
+  if (!data.success) { document.getElementById('order-detail-body').innerHTML = '<p class="text-muted" style="text-align:center;padding:20px;">Failed to load</p>'; return; }
+  const o = data.data;
+  const items = o.items.map(i => `<tr>
+    <td style="font-size:13px;">${i.product_name}</td>
+    <td style="text-align:center;">${i.quantity}</td>
+    <td style="text-align:right;">${CURRENCY}${i.unit_price.toFixed(2)}</td>
+    <td style="text-align:right;font-weight:600;">${CURRENCY}${i.subtotal.toFixed(2)}</td>
+  </tr>`).join('');
+  document.getElementById('order-detail-body').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Order #</div><div class="font-syne fw-700" style="color:var(--accent);">${o.order_number}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Date</div><div>${o.created_at}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Customer</div><div>${o.customer ? o.customer.name : 'Guest'}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Cashier</div><div>${o.cashier}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Payment</div><div>${o.payment_method}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;">Status</div>
+        <span class="badge badge-${o.status === 'Completed' ? 'success' : o.status === 'Voided' ? 'danger' : 'warning'}">${o.status}</span>
+      </div>
+    </div>
+    <table style="margin-bottom:14px;">
+      <thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Total</th></tr></thead>
+      <tbody>${items}</tbody>
+    </table>
+    <div style="background:var(--surface2);border-radius:8px;padding:14px;font-size:13px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span class="text-muted">Subtotal</span><span>$${o.subtotal.toFixed(2)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span class="text-muted">Tax</span><span>$${o.tax_amount.toFixed(2)}</span></div>
+      ${o.discount_amount > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span class="text-muted">Discount${o.discount_code ? ' ('+o.discount_code+')' : ''}</span><span style="color:var(--success);">-$${o.discount_amount.toFixed(2)}</span></div>` : ''}
+      <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;font-family:'Syne',sans-serif;border-top:1px solid var(--border);padding-top:10px;margin-top:6px;"><span>TOTAL</span><span style="color:var(--accent);">$${o.total.toFixed(2)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-top:8px;color:var(--muted);"><span>Paid</span><span>$${o.amount_paid.toFixed(2)}</span></div>
+      <div style="display:flex;justify-content:space-between;color:var(--muted);"><span>Change</span><span>$${o.change_given.toFixed(2)}</span></div>
+    </div>
+  `;
+}
+
+function filterByDate() {
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  const q    = document.getElementById('ord-search').value.toLowerCase();
+  document.querySelectorAll('#orders-table tbody tr[data-search]').forEach(row => {
+    const nameOk = !q || row.dataset.search.includes(q);
+    const d = row.dataset.date || '';
+    const fromOk = !from || d >= from;
+    const toOk   = !to   || d <= to;
+    row.style.display = (nameOk && fromOk && toOk) ? '' : 'none';
+  });
+}
+function clearDates() {
+  document.getElementById('date-from').value = '';
+  document.getElementById('date-to').value   = '';
+  filterByDate();
+}
+
+async function sendReceipt(id, email, phone) {
+  const channel = email ? 'email' : 'sms';
+  const defaultVal = channel === 'email' ? email : phone;
+  const label = channel === 'email' ? 'Send receipt to email:' : 'Send receipt to phone (E.164):';
+  const recipient = prompt(label, defaultVal);
+  if (!recipient || !recipient.trim()) return;
+  const chanChoice = recipient.includes('@') ? 'email' : 'sms';
+  const res = await fetch(`/api/orders/${id}/receipt`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ channel: chanChoice, recipient: recipient.trim() })
+  });
+  const data = await res.json();
+  showToast(data.success ? '✅ Receipt sent!' : (data.message || 'Failed'), data.success ? 'success' : 'danger');
+}
+
+async function refundOrder(id, num) {
+  if (!confirm(`Refund order ${num}? Stock will be restored and loyalty points reversed.`)) return;
+  const res = await fetch(`/api/orders/${id}/refund`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) { showToast('Order refunded successfully', 'success'); setTimeout(() => location.reload(), 900); }
+  else showToast(data.message || 'Failed to refund', 'danger');
+}
+
+async function voidOrder(id, num) {
+  if (!confirm(`Void order ${num}? This will restore stock and reverse loyalty points.`)) return;
+  const res = await fetch(`/api/orders/${id}/void`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) { showToast('Order voided successfully', 'success'); setTimeout(() => location.reload(), 900); }
+  else showToast(data.message || 'Failed to void order', 'danger');
+}
+</script>
+{% endblock %}

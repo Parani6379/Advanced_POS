@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — AntiGravity POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root {
+      --bg:#0d0d14; --surface:#13131f; --surface2:#1c1c2e; --border:#2a2a3d;
+      --accent:#f5a623; --text:#e8e8f0; --muted:#6b6b8a; --danger:#e74c3c;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
+    .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(245,166,35,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(245,166,35,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+    .glow{position:fixed;width:500px;height:500px;background:radial-gradient(circle,rgba(245,166,35,0.08) 0%,transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+    .login-wrap{position:relative;z-index:10;width:100%;max-width:420px;padding:20px;}
+    .brand{text-align:center;margin-bottom:36px;}
+    .brand-logo{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),#e08c00);border-radius:16px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:#000;margin:0 auto 14px;}
+    .brand-name{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--text);}
+    .brand-sub{font-size:13px;color:var(--muted);margin-top:4px;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+    .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:6px;}
+    .card-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+    .form-group{margin-bottom:18px;}
+    .form-label{display:block;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:7px;}
+    .input-wrap{position:relative;}
+    .input-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;}
+    .form-control{width:100%;padding:11px 14px 11px 38px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .15s;}
+    .form-control:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,166,35,.1);}
+    .form-control::placeholder{color:var(--muted);}
+    .form-footer{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;font-size:13px;}
+    .remember{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--muted);}
+    .remember input{accent-color:var(--accent);}
+    .forgot{color:var(--accent);text-decoration:none;font-size:13px;}
+    .forgot:hover{text-decoration:underline;}
+    .btn-login{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),#e08c00);color:#000;font-family:'Syne',sans-serif;font-weight:800;font-size:15px;border:none;border-radius:9px;cursor:pointer;transition:all .2s;letter-spacing:.3px;}
+    .btn-login:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(245,166,35,.3);}
+    .alert{padding:11px 14px;border-radius:8px;font-size:13px;margin-bottom:18px;display:flex;align-items:center;gap:9px;}
+    .alert-danger{background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.3);color:var(--danger);}
+    .alert-success{background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);color:#2ecc71;}
+    .alert-info{background:rgba(52,152,219,.1);border:1px solid rgba(52,152,219,.3);color:#3498db;}
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="glow"></div>
+  <div class="login-wrap">
+    <div class="brand">
+      <div class="brand-logo">AG</div>
+      <div class="brand-name">AntiGravity</div>
+      <div class="brand-sub">Point of Sale System</div>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'error' else category }}">
+            <i class="fa-solid fa-circle-info"></i> {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    <div class="card">
+      <div class="card-title">Welcome back</div>
+      <div class="card-sub">Sign in to your account to continue</div>
+      <form method="POST" action="{{ url_for('auth.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-envelope input-icon"></i>
+            <input type="email" name="email" class="form-control" placeholder="you@example.com" required autofocus/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-wrap">
+            <i class="fa-solid fa-lock input-icon"></i>
+            <input type="password" name="password" class="form-control" placeholder="••••••••" required/>
+          </div>
+        </div>
+        <div class="form-footer">
+          <label class="remember">
+            <input type="checkbox" name="remember"/> Remember me
+          </label>
+          <a href="{{ url_for('auth.reset_request') }}" class="forgot">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn-login">Sign In <i class="fa-solid fa-arrow-right"></i></button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
