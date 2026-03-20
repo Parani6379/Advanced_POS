@@ -1,4 +1,4 @@
-# AntiGravity POS — v2.0
+    # AntiGravity POS — v2.0
 
 > A full-featured, production-ready Point-of-Sale system built with Flask + SQLAlchemy.
 > Dark luxury UI · Role-based access · Loyalty system · Inventory management · Reports · PDF receipts.
@@ -84,7 +84,7 @@ with app.app_context():
 ### 6. (Optional) Load dummy data
 
 ```bash
-python seed.py
+python Sample_Data_Seed.py
 ```
 if required
 
